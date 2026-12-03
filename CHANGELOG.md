@@ -7,10 +7,10 @@ Changes on `main` after `v0.3.0`; no tag contains them yet. The PHP 8.3 runtime 
 
 ### Changed behavior / 動作の変更
 
-- `Dict::fromPairs` and `Dict::flatMap` now check every entry at runtime. An array that is not a two-element `[key, value]` pair throws `InvalidArgumentException`; an entry that is not an array, a key that is neither an integer nor a string, and a `flatMap` mapper result that is not iterable throw `TypeError`. Previously a missing element raised only a PHP warning and stored null, extra elements were ignored, and a mapper result that was not iterable raised only a warning.
-  `Dict::fromPairs`と`Dict::flatMap`が各項目を実行時に検査するようになりました。二要素の`[キー, 値]`でない配列は`InvalidArgumentException`です。配列でない項目、整数でも文字列でもないキー、iterableでない`flatMap`の変換結果は`TypeError`です。以前は、要素の不足はPHPの警告だけでnullを格納し、余分な要素は無視し、iterableでない変換結果も警告だけでした。
-- `Vec::flatMap` now throws `TypeError`, and `Stream::flatMap` throws an `Error` during traversal, when the mapper returns a value that is not iterable. Both raised only a PHP warning and skipped that result before.
-  変換処理がiterableでない値を返した場合、`Vec::flatMap`は`TypeError`を、`Stream::flatMap`は走査時に`Error`を送出するようになりました。以前はどちらもPHPの警告だけで、その結果を読み飛ばしていました。
+- `Dict::fromPairs` and `Dict::flatMap` now check every entry at runtime. An array that is not a two-element `[key, value]` pair throws `InvalidArgumentException`; an entry that is not an array, a key that is neither an integer nor a string, and a `flatMap` mapper result that is not iterable throw `TypeError`. Previously a missing element raised only a PHP warning and stored null, extra elements were ignored, and a mapper result that was not iterable raised only a warning or, for an object, had its public properties read as entries.
+  `Dict::fromPairs`と`Dict::flatMap`が各項目を実行時に検査するようになりました。二要素の`[キー, 値]`でない配列は`InvalidArgumentException`です。配列でない項目、整数でも文字列でもないキー、iterableでない`flatMap`の変換結果は`TypeError`です。以前は、要素の不足はPHPの警告だけでnullを格納し、余分な要素は無視していました。iterableでない変換結果は警告だけで読み飛ばし、オブジェクトの場合は公開プロパティを項目として読んでいました。
+- `Vec::flatMap` and `Stream::flatMap` now throw `TypeError` when the mapper returns a value that is not iterable; `Stream::flatMap` throws it when the traversal reaches that result. Before, both raised only a PHP warning and skipped a result such as null or a number, and read the public properties of any other object as its values.
+  変換処理がiterableでない値を返した場合、`Vec::flatMap`と`Stream::flatMap`が`TypeError`を送出するようになりました。`Stream::flatMap`は、走査がその結果へ達した時点で送出します。以前はどちらも、nullや数値などの結果はPHPの警告だけで読み飛ばし、それ以外のオブジェクトは公開プロパティを値として読んでいました。
 - `Vec` and `Stream` now keep and yield the original value when a callback takes its argument by reference and reassigns it, as `Dict` already did. This affects `filter`, `find`, `partition`, `uniqueBy` and `keyBy` on `Vec` and `filter` on `Stream`; the new operations behave the same way.
   コールバックが引数を参照で受け取って再代入した場合も、`Vec`と`Stream`が元の値を保持・出力するようになりました。`Dict`は以前からこの動作です。対象は`Vec`の`filter`・`find`・`partition`・`uniqueBy`・`keyBy`と`Stream`の`filter`で、新しい操作も同じ動作です。
 - `json_encode` on `Vec`, `Dict` and `Option` now produces a JSON array, a JSON object and the value or null. It produced `{}` before. A `Dict` whose keys would collide or cannot be object members throws `InvalidArgumentException`.
@@ -48,17 +48,17 @@ Measured with `benchmarks/run.php --size=20000 --iterations=7` against `v0.3.0` 
   文字列として持つ数値コードは処理が増えます。`'3'`のような数値文字列キーだけの辞書の構築は1.41倍、先頭ゼロの有無が混在するコードの検索は1.23〜1.27倍です。
 - `Vec::flatMap`, `concat` and `zip` read another `Vec` from its list instead of through its iterator: `flatMap` with a mapper returning a child `Vec` takes 0.52 times as long and `concat` with a `Vec` 0.08 times. `flatMap` with a mapper returning arrays takes 1.08 times as long, because each result is checked for being a `Vec`.
   `Vec::flatMap`・`concat`・`zip`が、別の`Vec`をイテレータ経由ではなくそのリストから読むようになりました。子の`Vec`を返す`flatMap`は0.52倍、`Vec`を渡す`concat`は0.08倍の時間です。配列を返す`flatMap`は、結果が`Vec`かどうかを確かめる分だけ1.08倍です。
-- `Stream` stages read their upstream directly, running one generator per stage instead of two, and `flatMap` delegates to each mapped iterable; a full map, filter, map and fold traversal takes 0.60 times as long. `Vec::uniqueBy` takes 0.66 times as long on unique integers. `sum` checks every value's type and then adds with PHP's own summation.
-  `Stream`の各段が上流を直接読むようになり、一回の走査で動くジェネレータが段ごとに二つから一つになりました。`flatMap`は変換結果のiterableへ走査を委譲します。全件のmap・filter・map・foldは0.60倍の時間です。`Vec::uniqueBy`は重複のない整数で0.66倍です。`sum`は全ての値の型を確かめてから、PHP自身の合計処理で加算します。
-- Operations that take a callback keep calling it directly instead of through `array_map` and similar functions: those would call the callback in PHP's coercive typing mode and warn for by-reference parameters. Collecting an iterable keeps copying each value, because `iterator_to_array`, `array_merge` and array unpacking carry references along.
-  コールバックを受け取る操作は、`array_map`などの関数を介さず、引き続きコールバックを直接呼びます。これらの関数を介すと、コールバックがPHPの型変換を行うモードで呼ばれ、参照引数には警告が出るためです。iterableの収集も、引き続き値を一つずつ複製します。`iterator_to_array`・`array_merge`・配列の展開は参照を引き継ぐためです。
+- `Stream` stages read their upstream directly, running one generator per stage instead of two; a full map, filter, map and fold traversal takes 0.60 times as long. `Vec::uniqueBy` takes 0.66 times as long on unique integers. `sum` checks every value's type and then adds with PHP's own summation.
+  `Stream`の各段が上流を直接読むようになり、一回の走査で動くジェネレータが段ごとに二つから一つになりました。全件のmap・filter・map・foldは0.60倍の時間です。`Vec::uniqueBy`は重複のない整数で0.66倍です。`sum`は全ての値の型を確かめてから、PHP自身の合計処理で加算します。
+- Operations that take a callback keep calling it directly instead of through `array_map` and similar functions: those would call the callback in PHP's coercive typing mode and warn for by-reference parameters. Collecting an iterable keeps copying each value, because `iterator_to_array`, `array_merge` and array unpacking carry references along. `Stream::flatMap` keeps yielding each inner value itself instead of delegating with `yield from`, which would also ask an inner iterator for every key.
+  コールバックを受け取る操作は、`array_map`などの関数を介さず、引き続きコールバックを直接呼びます。これらの関数を介すと、コールバックがPHPの型変換を行うモードで呼ばれ、参照引数には警告が出るためです。iterableの収集も、引き続き値を一つずつ複製します。`iterator_to_array`・`array_merge`・配列の展開は参照を引き継ぐためです。`Stream::flatMap`も、`yield from`で委譲せず、内側の値を一つずつ自分で出力します。`yield from`は内側のイテレータへ各キーも要求するためです。
 
 ### Verification / 検証
 
 - Add a reference-model test over keys that PHP arrays coerce or confuse, runtime tests for every addition, PHPStan and Psalm inference fixtures, and 21 new rejected programs.
   PHP配列が型変換・混同するキーを使う参照モデルのテスト、全ての追加に対する実行テスト、PHPStanとPsalmの推論フィクスチャ、新たな拒否プログラム21件を追加。
-- Add tests that pin strict callback typing, reference detaching, lazy flattening and bounded memory for long pipelines; analyze the example domain classes with PHPStan and Psalm in `composer check`.
-  コールバックの厳密な型検査、参照の切離し、遅延する平坦化、長いパイプラインでのメモリ上限を固定するテストを追加。利用例のドメインクラスを`composer check`のPHPStan・Psalmの解析対象へ追加。
+- Add tests that pin strict callback typing, reference detaching, value-only reading of iterables, lazy flattening and bounded memory for long pipelines; analyze the example domain classes with PHPStan and Psalm in `composer check`.
+  コールバックの厳密な型検査、参照の切離し、iterableから値だけを読むこと、遅延する平坦化、長いパイプラインでのメモリ上限を固定するテストを追加。利用例のドメインクラスを`composer check`のPHPStan・Psalmの解析対象へ追加。
 
 ## 0.3.0 — 2026-11-25
 

@@ -11,6 +11,7 @@ use IteratorAggregate;
 use Traversable;
 
 use function count;
+use function is_array;
 
 /**
  * A lazy pipeline that requests a fresh iterable for every traversal.
@@ -128,6 +129,9 @@ final readonly class Stream implements IteratorAggregate
      * Lazily flattens one level of mapped iterables, discarding inner keys.
      * 変換したiterableを遅延して一段平坦化し、内側のキーを捨てます。
      *
+     * A mapper result that cannot be iterated fails with a TypeError when the traversal reaches it.
+     * 変換結果が走査できない値の場合、走査がそこへ達した時点でTypeErrorになります。
+     *
      * @template U
      * @param callable(T): iterable<mixed, U> $mapper
      * @return \Catenary\Stream<U>
@@ -137,10 +141,15 @@ final readonly class Stream implements IteratorAggregate
         $source = $this->factory;
         return new self(factory: static function () use ($source, $mapper): Generator {
             foreach ($source() as $value) {
-                // Delegation lets PHP hand over each inner value itself. The inner keys it carries are never
-                // seen: every reader of a stage ignores keys, and getIterator() numbers the output anew.
-                // 委譲により、内側の各値をPHP自身が受け渡します。委譲が運ぶ内側のキーは観測されません。段を読む側はキーを使わず、getIterator()が出力に番号を振り直します。
-                yield from $mapper($value);
+                $mapped = $mapper($value);
+                if (!is_array($mapped)) {
+                    $mapped = self::asIterable(values: $mapped);
+                }
+                // Only values are read. "yield from" would also ask an inner iterator for each key.
+                // 値だけを読みます。yield fromは内側のイテレータへ各キーも要求してしまいます。
+                foreach ($mapped as $inner) {
+                    yield $inner;
+                }
             }
         });
     }
@@ -380,5 +389,22 @@ final readonly class Stream implements IteratorAggregate
     public function toVec(): Vec
     {
         return Vec::fromIterable(items: ($this->factory)());
+    }
+
+    /**
+     * Returns an iterable unchanged; its parameter type makes PHP reject a value that cannot be iterated.
+     * iterableをそのまま返します。引数の型により、走査できない値はPHPが拒否します。
+     *
+     * PHP itself raises the TypeError when the call is made with a value that is neither an array nor a
+     * Traversable, so nothing is thrown from this body.
+     * 配列でもTraversableでもない値で呼び出した時点でPHP自身がTypeErrorを送出するため、この本体からは何も送出しません。
+     *
+     * @template U
+     * @param iterable<mixed, U> $values
+     * @return iterable<mixed, U>
+     */
+    private static function asIterable(iterable $values): iterable
+    {
+        return $values;
     }
 }

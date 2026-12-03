@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Catenary\Tests\Unit;
 
-use Error;
 use Generator;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\TestCase;
+use stdClass;
+use TypeError;
 use Catenary\Option;
 use Catenary\Stream;
 use Catenary\Vec;
@@ -443,12 +444,15 @@ final class StreamTest extends TestCase
      */
     public function testFlatMapRejectsAMapperResultThatIsNotIterableDuringTraversal(): void
     {
-        $stream = Stream::fromFactory(factory: fn (): array => [1, 2])->flatMap(mapper: static fn (): mixed => null);
-        try {
-            $stream->toVec();
-            self::fail('A mapper result that is not iterable was accepted.');
-        } catch (Error) {
-            self::addToAssertionCount(1);
+        foreach ([null, 5, 'text', new stdClass()] as $result) {
+            $stream = Stream::fromFactory(factory: fn (): array => [1, 2])
+                ->flatMap(mapper: static fn (): mixed => $result);
+            try {
+                $stream->toVec();
+                self::fail('A mapper result that is not iterable was accepted.');
+            } catch (TypeError) {
+                self::addToAssertionCount(1);
+            }
         }
     }
 
