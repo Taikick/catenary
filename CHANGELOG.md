@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 — 2026-12-04
+
+Maintenance release for the development and CI environment. Runtime code, public API, runtime requirements and analyzer minimum versions are unchanged from `v0.4.0`. The changed workflow and development lockfile are excluded from distribution archives; the shipped changes are release documentation only.
+開発・CI環境の保守リリースです。実行コード・公開API・実行時の依存条件・解析器の最低バージョンは`v0.4.0`から変更しません。更新したworkflowと開発用lockfileは配布archiveの対象外で、同梱内容の変更はリリース文書のみです。
+
+- Update the pinned GitHub Actions versions: `actions/checkout` to 7.0.1, `actions/upload-artifact` to 7.0.2, and the `shivammathur/setup-php` v2 revision.
+  GitHub Actionsの固定先を更新：`actions/checkout`を7.0.1、`actions/upload-artifact`を7.0.2、`shivammathur/setup-php` v2のrevisionを更新。
+- Update the development lockfile to Psalm 7.24.1 and its resolved dependencies. Consumers do not inherit the library's development lockfile.
+  開発用lockfileのPsalmを7.24.1と、その解決済み依存へ更新。利用先にこの開発用lockfileを適用するものではありません。
+
 ## 0.4.0 — 2026-12-03
 
 The PHP 8.3 runtime minimum is unchanged. Review the [migration guide](docs/migration-to-0.4.md#english) before upgrading from `v0.3.x`.

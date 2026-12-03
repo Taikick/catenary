@@ -7,7 +7,7 @@ Typed method chains for PHP arrays and iterables: transform, filter, search and 
 
 **PHP 8.3+, MIT licensed, zero runtime dependencies.** PHPStan and Psalm inference is covered by tests. No framework integration is required.
 
-**Latest release: `v0.4.0` (2026-12-03).** This is a pre-1.0 API: minor versions may introduce breaking changes, while patches remain compatible. The package is not registered on Packagist; install the tagged version using the VCS configuration below. Existing users should read the [rename migration guide](docs/migration-to-catenary.md#english).
+**Latest release: `v0.4.1` (2026-12-04).** This is a pre-1.0 API: minor versions may introduce breaking changes, while patches remain compatible. The package is not registered on Packagist; install the tagged version using the VCS configuration below. Existing users should read the [rename migration guide](docs/migration-to-catenary.md#english).
 
 When upgrading from `v0.3.x`, read the [v0.4.0 migration guide](docs/migration-to-0.4.md#english) and the [changelog](CHANGELOG.md). Use a tagged release for installation; `main` is the development branch.
 
