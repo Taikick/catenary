@@ -10,12 +10,18 @@ use InvalidArgumentException;
 use IteratorAggregate;
 use Traversable;
 
+use function count;
+use function is_array;
+
 /**
  * A lazy pipeline that requests a fresh iterable for every traversal.
  * 走査のたびに新しいiterableを要求する遅延処理パイプラインです。
  *
  * Values are not cached; factories must return a fresh iterable each time.
  * 値はキャッシュしません。生成処理は毎回新しいiterableを返す必要があります。
+ *
+ * Each stage reads its upstream factory directly, so a traversal runs one generator per stage.
+ * 各段は上流の生成処理を直接読むため、一回の走査で動くジェネレータは段ごとに一つです。
  *
  * @template-covariant T
  * @implements \IteratorAggregate<int, T>
@@ -70,8 +76,9 @@ final readonly class Stream implements IteratorAggregate
      */
     public function map(callable $mapper): Stream
     {
-        return self::fromFactory(function () use ($mapper): Generator {
-            foreach ($this as $value) {
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $mapper): Generator {
+            foreach ($source() as $value) {
                 yield $mapper($value);
             }
         });
@@ -86,10 +93,12 @@ final readonly class Stream implements IteratorAggregate
      */
     public function filter(callable $predicate): Stream
     {
-        return self::fromFactory(function () use ($predicate): Generator {
-            foreach ($this as $value) {
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $predicate): Generator {
+            foreach ($source() as $value) {
+                $retained = $value;
                 if ($predicate($value)) {
-                    yield $value;
+                    yield $retained;
                 }
             }
         });
@@ -105,8 +114,9 @@ final readonly class Stream implements IteratorAggregate
      */
     public function filterMap(callable $mapper): Stream
     {
-        return self::fromFactory(function () use ($mapper): Generator {
-            foreach ($this as $value) {
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $mapper): Generator {
+            foreach ($source() as $value) {
                 $option = $mapper($value);
                 if ($option->isSome()) {
                     yield $option->getOrThrow();
@@ -119,15 +129,25 @@ final readonly class Stream implements IteratorAggregate
      * Lazily flattens one level of mapped iterables, discarding inner keys.
      * 変換したiterableを遅延して一段平坦化し、内側のキーを捨てます。
      *
+     * A mapper result that cannot be iterated fails with a TypeError when the traversal reaches it.
+     * 変換結果が走査できない値の場合、走査がそこへ達した時点でTypeErrorになります。
+     *
      * @template U
      * @param callable(T): iterable<mixed, U> $mapper
      * @return \Catenary\Stream<U>
      */
     public function flatMap(callable $mapper): Stream
     {
-        return self::fromFactory(function () use ($mapper): Generator {
-            foreach ($this as $value) {
-                foreach ($mapper($value) as $inner) {
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $mapper): Generator {
+            foreach ($source() as $value) {
+                $mapped = $mapper($value);
+                if (!is_array($mapped)) {
+                    $mapped = self::asIterable(values: $mapped);
+                }
+                // Only values are read. "yield from" would also ask an inner iterator for each key.
+                // 値だけを読みます。yield fromは内側のイテレータへ各キーも要求してしまいます。
+                foreach ($mapped as $inner) {
                     yield $inner;
                 }
             }
@@ -147,12 +167,13 @@ final readonly class Stream implements IteratorAggregate
         if ($count < 0) {
             throw new InvalidArgumentException('The take count must be non-negative.');
         }
-        return self::fromFactory(function () use ($count): Generator {
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $count): Generator {
             if ($count === 0) {
                 return;
             }
             $remaining = $count;
-            foreach ($this as $value) {
+            foreach ($source() as $value) {
                 yield $value;
                 if (--$remaining === 0) {
                     return;
@@ -174,14 +195,91 @@ final readonly class Stream implements IteratorAggregate
         if ($count < 0) {
             throw new InvalidArgumentException('The drop count must be non-negative.');
         }
-        return self::fromFactory(function () use ($count): Generator {
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $count): Generator {
             $remaining = $count;
-            foreach ($this as $value) {
+            foreach ($source() as $value) {
                 if ($remaining > 0) {
                     --$remaining;
                     continue;
                 }
                 yield $value;
+            }
+        });
+    }
+
+    /**
+     * Lazily yields leading values while the predicate accepts them, then stops reading the source.
+     * 述語が受け入れる間だけ先頭の値を遅延して返し、その後は入力を読みません。
+     *
+     * The first rejected value is read and tested once but not yielded.
+     * 最初に不一致となった値は一度だけ読んで判定し、出力しません。
+     *
+     * @param callable(T): bool $predicate
+     * @return \Catenary\Stream<T>
+     */
+    public function takeWhile(callable $predicate): Stream
+    {
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $predicate): Generator {
+            foreach ($source() as $value) {
+                $retained = $value;
+                if (!$predicate($value)) {
+                    return;
+                }
+                yield $retained;
+            }
+        });
+    }
+
+    /**
+     * Lazily skips leading values while the predicate accepts them, then yields the rest untested.
+     * 述語が受け入れる間だけ先頭の値を遅延して読み飛ばし、残りは判定せずに返します。
+     *
+     * @param callable(T): bool $predicate
+     * @return \Catenary\Stream<T>
+     */
+    public function dropWhile(callable $predicate): Stream
+    {
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $predicate): Generator {
+            $dropping = true;
+            foreach ($source() as $value) {
+                $retained = $value;
+                if ($dropping && $predicate($value)) {
+                    continue;
+                }
+                $dropping = false;
+                yield $retained;
+            }
+        });
+    }
+
+    /**
+     * Lazily groups values into Vec chunks, yielding each as soon as it is full and keeping the remainder.
+     * 値をVecのチャンクへ遅延してまとめ、満たされた時点で一つずつ返し、末尾の余りも保持します。
+     *
+     * @return \Catenary\Stream<\Catenary\Vec<T>>
+     * @throws \InvalidArgumentException For a non-positive size, immediately. / サイズが正でない場合に即座に送出します。
+     * @param int $size
+     */
+    public function chunk(int $size): Stream
+    {
+        if ($size < 1) {
+            throw new InvalidArgumentException('The chunk size must be positive.');
+        }
+        $source = $this->factory;
+        return new self(factory: static function () use ($source, $size): Generator {
+            $chunk = [];
+            foreach ($source() as $value) {
+                $chunk[] = $value;
+                if (count($chunk) === $size) {
+                    yield Vec::fromIterable(items: $chunk);
+                    $chunk = [];
+                }
+            }
+            if ($chunk !== []) {
+                yield Vec::fromIterable(items: $chunk);
             }
         });
     }
@@ -194,8 +292,26 @@ final readonly class Stream implements IteratorAggregate
      */
     public function first(): Option
     {
-        foreach ($this as $value) {
+        foreach (($this->factory)() as $value) {
             return Option::some(value: $value);
+        }
+        return Option::none();
+    }
+
+    /**
+     * Returns the first accepted output value, including null, and reads nothing after it.
+     * nullを含め最初に合致した出力値を返し、それより後を読みません。
+     *
+     * @param callable(T): bool $predicate
+     * @return \Catenary\Option<T>
+     */
+    public function find(callable $predicate): Option
+    {
+        foreach (($this->factory)() as $value) {
+            $retained = $value;
+            if ($predicate($value)) {
+                return Option::some(value: $retained);
+            }
         }
         return Option::none();
     }
@@ -220,7 +336,7 @@ final readonly class Stream implements IteratorAggregate
      */
     public function any(callable $predicate): bool
     {
-        foreach ($this as $value) {
+        foreach (($this->factory)() as $value) {
             if ($predicate($value)) {
                 return true;
             }
@@ -237,7 +353,7 @@ final readonly class Stream implements IteratorAggregate
      */
     public function every(callable $predicate): bool
     {
-        foreach ($this as $value) {
+        foreach (($this->factory)() as $value) {
             if (!$predicate($value)) {
                 return false;
             }
@@ -258,7 +374,7 @@ final readonly class Stream implements IteratorAggregate
     public function fold(mixed $initial, callable $reducer): mixed
     {
         $accumulator = $initial;
-        foreach ($this as $value) {
+        foreach (($this->factory)() as $value) {
             $accumulator = $reducer($accumulator, $value);
         }
         return $accumulator;
@@ -272,6 +388,23 @@ final readonly class Stream implements IteratorAggregate
      */
     public function toVec(): Vec
     {
-        return Vec::fromIterable($this);
+        return Vec::fromIterable(items: ($this->factory)());
+    }
+
+    /**
+     * Returns an iterable unchanged; its parameter type makes PHP reject a value that cannot be iterated.
+     * iterableをそのまま返します。引数の型により、走査できない値はPHPが拒否します。
+     *
+     * PHP itself raises the TypeError when the call is made with a value that is neither an array nor a
+     * Traversable, so nothing is thrown from this body.
+     * 配列でもTraversableでもない値で呼び出した時点でPHP自身がTypeErrorを送出するため、この本体からは何も送出しません。
+     *
+     * @template U
+     * @param iterable<mixed, U> $values
+     * @return iterable<mixed, U>
+     */
+    private static function asIterable(iterable $values): iterable
+    {
+        return $values;
     }
 }

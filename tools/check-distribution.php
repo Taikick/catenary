@@ -68,7 +68,8 @@ try {
     $files = explode("\n", trim($run(['tar', '-tf', $archive], $root)));
     $required = ['composer.json', 'LICENSE', 'README.md', 'README.en.md', 'README.ja.md',
         'src/Vec.php', 'src/Option.php', 'src/Dict.php', 'src/Stream.php',
-        'docs/contracts.md', 'docs/migration-to-catenary.md', 'benchmarks/README.md', 'examples/basic.php'];
+        'docs/contracts.md', 'docs/migration-to-catenary.md', 'benchmarks/README.md', 'examples/basic.php',
+        'examples/first-class-collection.php', 'examples/Ordering/OrderLine.php', 'examples/Ordering/OrderLines.php'];
     foreach ($required as $file) {
         if (!in_array($file, $files, true)) {
             throw new RuntimeException('Distribution is missing: ' . $file);
@@ -102,7 +103,9 @@ try {
     if (is_link($installed) || is_dir($installed . '/tests')) {
         throw new RuntimeException('The consumer must install a copied production distribution.');
     }
-    $run([PHP_BINARY, $installed . '/examples/basic.php', $consumer . '/vendor/autoload.php'], $consumer);
+    foreach (['basic.php', 'first-class-collection.php'] as $example) {
+        $run([PHP_BINARY, $installed . '/examples/' . $example, $consumer . '/vendor/autoload.php'], $consumer);
+    }
     echo "Distribution archive, retained guides and isolated production consumer passed.\n";
 } finally {
     $remove($temporary);

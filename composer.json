@@ -55,7 +55,10 @@
         "style": "phpcs",
         "style:fix": "phpcbf",
         "bench": "@php benchmarks/run.php",
-        "example": "@php examples/basic.php",
+        "example": [
+            "@php examples/basic.php",
+            "@php examples/first-class-collection.php"
+        ],
         "coverage": [
             "phpunit --coverage-text=build/coverage.txt --coverage-clover=build/coverage.xml",
             "@php tools/check-coverage.php"

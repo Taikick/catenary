@@ -9,6 +9,8 @@ Typed method chains for PHP arrays and iterables: transform, filter, search and 
 
 **Latest release: `v0.3.0` (2026-11-25).** This is a pre-1.0 API: minor versions may introduce breaking changes, while patches remain compatible. The package is not registered on Packagist; install the tagged version using the VCS configuration below. Existing users should read the [rename migration guide](docs/migration-to-catenary.md#english).
 
+The `main` branch contains unreleased changes made after `v0.3.0`. Sections that describe them are marked "Unreleased". See the [changelog](CHANGELOG.md) for the full list.
+
 ## Transform and filter values
 
 ```php
@@ -55,6 +57,50 @@ $numbers->last()->getOrThrow(); // 8
 
 `first`, `last` and `at` preserve a present `null`. Passing an existing `Vec` to `Vec::fromIterable(items: $vec)` returns that same instance.
 
+## Aggregate, group and order
+
+Unreleased: the operations in this section are on `main` and are not part of the latest tag, `v0.3.0`.
+
+```php
+use Catenary\Vec;
+
+$lines = Vec::of(
+    ['sku' => 'A-1', 'category' => 'book', 'price' => 1200],
+    ['sku' => 'B-7', 'category' => 'food', 'price' => 300],
+    ['sku' => 'A-2', 'category' => 'book', 'price' => 800],
+);
+
+$lines->count(predicate: fn (array $line): bool => $line['price'] >= 800); // 2
+$lines->map(mapper: fn (array $line): int => $line['price'])->sum();       // 2300
+
+$byCategory = $lines->groupBy(keyOf: fn (array $line): string => $line['category']);
+$byCategory->keys()->toList();                        // ['book', 'food']
+$byCategory->get(key: 'book')->getOrThrow()->count(); // 2
+
+$lines->minBy(keyOf: fn (array $line): int => $line['price'])->getOrThrow()['sku']; // 'B-7'
+$lines->sortedBy(keyOf: fn (array $line): int => $line['price'])
+    ->map(mapper: fn (array $line): string => $line['sku'])
+    ->mkString(formatter: fn (string $sku): string => $sku, separator: ', '); // 'B-7, A-2, A-1'
+
+Vec::of(3, 1, 3, 2, 1)->unique()->toList();                                           // [3, 1, 2]
+Vec::of(1, 2, 3)->reduce(reducer: fn (int $a, int $b): int => $a * $b)->getOrThrow(); // 6
+Vec::of(1, 2, 3)->zip(other: ['a', 'b'])->toList();                                   // [[1, 'a'], [2, 'b']]
+Vec::of(1, 2, 5, 1)->takeWhile(predicate: fn (int $n): bool => $n < 3)->toList();     // [1, 2]
+Vec::of(1, 2, 3)->reversed()->toList();                                               // [3, 2, 1]
+Vec::of(1, '1')->contains(value: '1');                                                // true
+Vec::of(1)->contains(value: '1');                                                     // false
+```
+
+`groupBy` returns `Dict<GroupKey, Vec<OriginalValue>>`. Groups appear in first-seen order and each group keeps the original order. Integer group key `1` and string group key `'1'` are separate groups.
+
+`sum()` adds only int/float values, returning integer zero on empty and throwing `TypeError` for nonnumeric values. `reduce` combines values from the first one without an initial value and returns `None` for an empty list. `count` with a predicate tests every value once; without arguments it still returns the size in constant time. `mkString` requires an explicit string formatter.
+
+`sortedBy`, `minBy` and `maxBy` compute each value's key once. Number keys compare numerically and string keys bytewise, so the string `'10'` sorts before `'9'`; return a number key to order numerically. Keys that mix numbers with strings throw `TypeError`, and a `NAN` key throws `InvalidArgumentException`. `sortedBy` keeps the order of equal keys; `minBy` and `maxBy` return the first of equal keys. Use `sorted` to supply your own comparison.
+
+`unique()` keeps the first occurrence of each integer or string value, distinguishing their types. Values of any other type throw `TypeError`; use `uniqueBy` with an explicit key for those. `contains` compares with `===`. To find a value object by its own equality, use `any`.
+
+`zip` stops at the shorter length and does not read the other iterable beyond it. `takeWhile` keeps the leading values that satisfy the condition and `dropWhile` skips them; neither tests a value after the first rejection.
+
 ## Handle absent values
 
 ```php
@@ -79,6 +125,22 @@ Option::some(value: 1)->mapNullable(mapper: fn () => null)->isNone();  // true
 
 Value callbacks are not called on absence. `getOrElse` evaluates its fallback only when absent. `fold($ifNone, $ifSome)` evaluates exactly one branch. `getOrThrow` also accepts a lazily invoked exception factory.
 
+The following three methods are unreleased (on `main`, not part of `v0.3.0`).
+
+```php
+use Catenary\Option;
+
+$email = Option::fromNullable(value: $row['email'] ?? null);
+
+$email->getOrNull();                      // the value, or null when absent
+$email->getOrDefault(default: 'unknown'); // the value, or the default only when absent
+$email->orElse(alternative: fn (): Option => Option::fromNullable(value: $row['contact'] ?? null));
+
+Option::some(value: null)->getOrDefault(default: 'unknown'); // null: a present null is not replaced
+```
+
+Use `getOrNull` at boundaries that take nullable arguments or DTO fields. A present `null` and absence both read as `null`, so use `fold` where the difference matters. `getOrDefault` never invokes a callable default. `orElse` evaluates the alternative `Option` only on absence.
+
 ## Preserve key types
 
 ```php
@@ -96,6 +158,25 @@ $labels->get(key: 'memo')->getOrThrow(); // null: the original is unchanged
 ```
 
 `Dict::fromPairs` and `Vec::keyBy` reject duplicate keys with `InvalidArgumentException`. Use `with` for replacement; the existing key keeps its position. Iteration and `toPairs()` produce `[key, value]` pairs, preserving the distinction between integer `1` and string `'1'`.
+
+### Build from an array
+
+Unreleased: `fromArray` and the pair checks are on `main` and are not part of `v0.3.0`.
+
+```php
+use Catenary\Dict;
+
+$prices = Dict::fromArray(array: ['apple' => 120, 'pear' => 90]);
+
+$prices->get(key: 'apple')->getOrThrow(); // 120
+$prices->toArray();                       // ['apple' => 120, 'pear' => 90]
+
+Dict::fromArray(array: [10 => 'a'])->has(key: '10'); // false: an array's integer key stays an integer key
+```
+
+`fromArray` takes the keys and values of a PHP array as they are, in one pass. It builds no pairs, so it does less work than `fromPairs`. PHP turns a numeric string key such as `'1'` into an integer key when an array is written, so `['1' => 'a']` yields a dictionary with the integer key `1`; build dictionaries that need the string key `'1'` with `fromPairs`.
+
+`fromPairs` and `flatMap` also check their entries at runtime. An array that is not a two-element `[key, value]` pair throws `InvalidArgumentException`; an entry that is not an array, or a key that is neither an integer nor a string, throws `TypeError`. A pair with a missing or an extra element is never accepted by guessing.
 
 ### Filter, search, fold and merge dictionaries
 
@@ -190,6 +271,95 @@ The factory must return a fresh iterable on each invocation. Do not return a pre
 
 `take(0)` does not open the source. `first` and `isEmpty` inspect at most one **output** value. An upstream `filter` may scan many inputs or never terminate on an infinite source with no match. `fold` and `toVec` require finite output. Release source resources in generator `finally` blocks.
 
+The following four methods are unreleased (on `main`, not part of `v0.3.0`).
+
+```php
+$stream->takeWhile(predicate: fn (int $number): bool => $number * $number < 50)
+    ->toVec()->toList(); // [0, 1, 2, 3, 4, 5, 6, 7]
+
+$stream->find(predicate: fn (int $number): bool => $number > 0 && $number % 7 === 0)
+    ->getOrThrow(); // 7
+
+$stream->chunk(size: 3)->take(count: 2)
+    ->map(mapper: fn (Vec $chunk): array => $chunk->toList())
+    ->toVec()->toList(); // [[0, 1, 2], [3, 4, 5]]
+```
+
+`takeWhile` bounds an unbounded source by a condition. The first rejected value is read but not yielded, and nothing after it is read. `dropWhile` skips the leading accepted values and yields the rest untested. `find` stops reading at the first accepted output. `chunk` groups values into `Vec` chunks and yields each as soon as it is full, which suits batch work such as saving a fixed number of rows at a time.
+
+## Encode as JSON
+
+Unreleased: this behavior is on `main`; in `v0.3.0`, `json_encode` produces `{}`.
+
+```php
+use Catenary\Dict;
+use Catenary\Option;
+use Catenary\Vec;
+
+json_encode(Vec::of(1, 2));                                  // [1,2]
+json_encode(Dict::fromArray(array: ['a' => 1]));             // {"a":1}
+json_encode(Dict::fromArray(array: [10 => 'x', 20 => 'y'])); // {"10":"x","20":"y"}
+json_encode(Dict::empty());                                  // {}
+json_encode(Option::some(value: 5));                         // 5
+json_encode(Option::none());                                 // null
+```
+
+A `Vec` becomes a JSON array, even when empty. A `Dict` becomes a JSON object, even when empty or keyed 0, 1, 2. An `Option` encodes a present value as itself and absence as `null`; JSON cannot distinguish `Some(null)` from `None`.
+
+JSON object keys are strings. A `Dict` holding both integer `1` and string `'1'` would collide, so it throws `InvalidArgumentException`. A key starting with a NUL byte is rejected too, because PHP cannot emit it as an object member. Use `toPairs()` to output such keys losslessly. `Stream` is not covered: materialize it with `toVec()` first.
+
+## Use in a domain model
+
+`Vec` and `Dict` are `final`. A domain collection wraps them and holds the rules, instead of extending them.
+
+```php
+use Catenary\Option;
+use Catenary\Vec;
+
+final readonly class OrderLines
+{
+    /** @param Vec<OrderLine> $lines */
+    private function __construct(private Vec $lines)
+    {
+    }
+
+    public static function empty(): self
+    {
+        return new self(lines: Vec::empty());
+    }
+
+    public function add(OrderLine $line): self
+    {
+        if ($this->lines->any(predicate: fn (OrderLine $each): bool => $each->sku === $line->sku)) {
+            throw new DomainException('The SKU is already in this order.');
+        }
+        return new self(lines: $this->lines->append(value: $line));
+    }
+
+    public function total(): int
+    {
+        return $this->lines->fold(
+            initial: 0,
+            reducer: fn (int $sum, OrderLine $line): int => $sum + $line->subtotal(),
+        );
+    }
+
+    /** @return Option<OrderLine> */
+    public function find(string $sku): Option
+    {
+        return $this->lines->find(predicate: fn (OrderLine $line): bool => $line->sku === $sku);
+    }
+}
+```
+
+- **Keep the rules in the wrapper.** Invariants such as "no duplicates" or an upper bound belong to the constructor and the changing methods of the class that wraps the `Vec`. The `Vec` itself does not inspect its elements.
+- **Return `Option` when a value may be missing.** Callers choose between `getOrThrow(fn () => new OrderLineNotFound(...))` and `getOrNull()` for a nullable boundary.
+- **Convert explicitly at boundaries.** For storage, responses and other libraries, convert to PHP arrays with `toList()`, `toArray()` or `toPairs()`.
+- **Make elements immutable values.** Container immutability is shallow, so use `readonly` value objects as elements.
+- **Check types with static analysis.** Element types are not checked at runtime, so enable PHPStan or Psalm in the consuming project as well.
+
+A complete runnable version of this shape is in [examples/first-class-collection.php](examples/first-class-collection.php) and [examples/Ordering](examples/Ordering); it also uses the unreleased `groupBy`, `maxBy` and `sortedBy`.
+
 ## Installation
 
 Add the VCS repository and tagged-version requirement to the consuming project's `composer.json`, preserving unrelated requirements and repository settings. Publishing a GitHub tag and registering on Packagist are separate operations.
@@ -216,8 +386,11 @@ Use `dev-main` only when intentionally trying unreleased changes, and keep the r
 - PHPStan and Psalm check generic element types. PHP does not recursively enforce those generic types at runtime.
 - Immutability is shallow. Contained objects and references are not recursively copied or frozen.
 - `Vec` and `Dict` use PHP arrays. For bulk construction, `fromIterable` and `fromPairs` avoid the repeated copying of long `append` or `with` chains.
+- On `main` (unreleased), a `Dict` keeps its values in a PHP array under their own keys. In the measured workloads it retains less memory and looks keys up in less time than `v0.3.0`. In exchange, `toPairs()` and iteration build a pair on every call. For large dictionaries, prefer operations that build no pairs, such as `get`, `mapValues`, `fold` and `toArray()`. Workloads and results are in [Benchmarks](benchmarks/README.md).
 - Callback exceptions propagate unchanged. Evaluation timing, callback order, keys and null handling are public contracts.
-- `serialize()` output is not a stable storage format. Convert values explicitly for storage or transport.
+- Iterating a `Vec` directly with `foreach` hands each value over through an iterator. For loops over many values, iterating the array from `toList()`, which is returned without copying, does less work. Use a `Vec` to process every value and a `Stream` to stop early or to avoid holding every value.
+- Callbacks are called directly from strictly typed code. Passing `'5'` to a callback parameter declared as `int` raises `TypeError` instead of converting it.
+- `serialize()` output is not a stable storage format. Convert values explicitly for storage or transport. A `Dict` serialized by `v0.3.0` or earlier cannot be restored by the unreleased code on `main`; unserializing it throws an `Error`.
 
 See [API contracts and complexity](docs/contracts.md) for the complete behavior.
 
@@ -235,4 +408,4 @@ composer bench
 
 `composer check` covers runtime tests, maximum-level PHPStan, level-1 Psalm, positive inference and negative type fixtures, bilingual PHPDoc, PSR-12 and the executable example. CI is configured for PHP 8.3, 8.4 and 8.5, minimum dependencies and an installation without development dependencies. Every class and named function/method is documented in English and Japanese.
 
-[Contributing and compatibility](CONTRIBUTING.md) · [API contracts](docs/contracts.md) · [Benchmarks](benchmarks/README.md) · [Executable example](examples/basic.php) · [Migration](docs/migration-to-catenary.md#english) · [MIT license](LICENSE)
+[Contributing and compatibility](CONTRIBUTING.md) · [API contracts](docs/contracts.md) · [Benchmarks](benchmarks/README.md) · [Executable example](examples/basic.php) · [Domain model example](examples/first-class-collection.php) · [Migration](docs/migration-to-catenary.md#english) · [MIT license](LICENSE)

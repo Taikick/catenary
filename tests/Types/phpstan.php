@@ -207,3 +207,103 @@ function dictExtensionInference(int $number, string $text, ?string $nullable): v
         $wide->partition(predicate: fn (int|string $value, int|string $key): bool => $value === $key),
     );
 }
+
+
+/**
+ * Checks list, option, stream and array-boundary additions without replacing their inferred result types.
+ * リスト・Option・Stream・配列境界の追加APIについて、結果型を注釈で置き換えず推論した型を検査します。
+ *
+ * @param list<int> $numbers
+ * @param list<string> $strings
+ * @param array<string, int> $byName
+ * @param array<int, string> $byId
+ * @param string|null $nullable
+ * @param int $number
+ * @param string $text
+ * @return void
+ */
+function collectionAdditionInference(
+    array $numbers,
+    array $strings,
+    array $byName,
+    array $byId,
+    ?string $nullable,
+    int $number,
+    string $text,
+): void {
+    $vec = Vec::fromIterable(items: $numbers);
+    assertType('int', $vec->count());
+    assertType('int', $vec->count(predicate: fn (int $n): bool => $n > 0));
+    assertType('bool', $vec->contains(value: $text));
+    assertType('float|int', $vec->sum());
+    assertType('string', $vec->mkString(formatter: fn (int $n): string => 'n' . $n, separator: ','));
+    assertType(
+        'Catenary\\Dict<string, Catenary\\Vec<int>>',
+        $vec->groupBy(keyOf: fn (int $n): string => $text),
+    );
+    assertType(
+        'Catenary\\Dict<int<-1, 1>, Catenary\\Vec<int>>',
+        $vec->groupBy(keyOf: fn (int $n): int => $n % 2),
+    );
+    assertType(
+        'Catenary\\Dict<int|string, Catenary\\Vec<int>>',
+        $vec->groupBy(keyOf: fn (int $n): int|string => $n > 0 ? $number : $text),
+    );
+    assertType(
+        'Catenary\\Dict<string, Catenary\\Vec<never>>',
+        Vec::empty()->groupBy(keyOf: fn (): string => $text),
+    );
+    assertType('Catenary\\Option<int>', $vec->reduce(reducer: fn (int $total, int $n): int => $total + $n));
+    assertType(
+        'Catenary\\Option<int|non-empty-string>',
+        $vec->reduce(reducer: fn (int|string $joined, int $n): string => $joined . $n),
+    );
+    assertType('Catenary\\Option<int>', $vec->minBy(keyOf: fn (int $n): int => -$n));
+    assertType('Catenary\\Option<int>', $vec->maxBy(keyOf: fn (int $n): string => $text));
+    assertType('Catenary\\Option<never>', Vec::empty()->minBy(keyOf: fn (): float => 1.5));
+    assertType('Catenary\\Vec<int>', $vec->sortedBy(keyOf: fn (int $n): float => $n / 2));
+    assertType('Catenary\\Vec<int>', $vec->reversed());
+    assertType('Catenary\\Vec<array{int, string}>', $vec->zip(other: $strings));
+    assertType('Catenary\\Vec<array{int, int}>', $vec->zip(other: $vec));
+    assertType('Catenary\\Vec<int>', $vec->takeWhile(predicate: fn (int $n): bool => $n > 0));
+    assertType('Catenary\\Vec<int>', $vec->dropWhile(predicate: fn (int $n): bool => $n > 0));
+    assertType('Catenary\\Vec<int>', $vec->unique());
+    assertType('list<int>', $vec->jsonSerialize());
+
+    $option = Option::fromNullable(value: $nullable);
+    assertType('string|null', $option->getOrNull());
+    assertType('null', Option::none()->getOrNull());
+    assertType('int|string', Option::some(value: $number)->getOrDefault(default: $text));
+    assertType('string', Option::none()->getOrDefault(default: $text));
+    assertType('string|null', $option->getOrDefault(default: null));
+    assertType(
+        'Catenary\\Option<int|string>',
+        Option::some(value: $number)->orElse(alternative: fn (): Option => Option::some(value: $text)),
+    );
+    assertType(
+        'Catenary\\Option<string>',
+        Option::none()->orElse(alternative: fn (): Option => Option::fromNullable(value: $nullable)),
+    );
+    assertType(
+        'Catenary\\Option<int>',
+        Option::some(value: $number)->orElse(alternative: fn (): Option => Option::none()),
+    );
+    assertType('string|null', $option->jsonSerialize());
+
+    assertType('Catenary\\Dict<string, int>', Dict::fromArray(array: $byName));
+    assertType('Catenary\\Dict<int, string>', Dict::fromArray(array: $byId));
+    assertType('Catenary\\Dict<never, never>', Dict::fromArray(array: []));
+    assertType('Catenary\\Dict<int<0, max>, string>', Dict::fromArray(array: $strings));
+    assertType('array<string, int>', Dict::fromArray(array: $byName)->toArray());
+    assertType('stdClass', Dict::fromArray(array: $byName)->jsonSerialize());
+
+    $stream = Stream::fromFactory(factory: fn (): array => $numbers);
+    assertType('Catenary\\Option<int>', $stream->find(predicate: fn (int $n): bool => $n > 0));
+    assertType('Catenary\\Stream<int>', $stream->takeWhile(predicate: fn (int $n): bool => $n > 0));
+    assertType('Catenary\\Stream<int>', $stream->dropWhile(predicate: fn (int $n): bool => $n > 0));
+    assertType('Catenary\\Stream<Catenary\\Vec<int>>', $stream->chunk(size: 2));
+    assertType(
+        'Catenary\\Vec<Catenary\\Vec<decimal-int-string>>',
+        $stream->map(mapper: fn (int $n): string => (string) $n)->chunk(size: 2)->toVec(),
+    );
+}

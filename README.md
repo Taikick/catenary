@@ -9,6 +9,8 @@ PHPの配列や`iterable`を、型付きのメソッドチェーンで扱うた�
 
 **最新リリース: `v0.3.0`（2026-11-25）。** 1.0前のAPIで、マイナーバージョンでは破壊的変更を行う場合があります。パッチバージョンでは互換性を維持します。Packagistには未登録のため、下記のVCS設定でタグ版を導入してください。旧名からの変更は[移行ガイド](docs/migration-to-catenary.md)を参照してください。
 
+`main`には`v0.3.0`より後の未リリースの変更があります。該当する節には「未リリース」と明記しています。変更点の一覧は[CHANGELOG](CHANGELOG.md)を参照してください。
+
 ## 値を変換して絞り込む
 
 ```php
@@ -55,6 +57,50 @@ $numbers->last()->getOrThrow(); // 8
 
 `first`・`last`・`at`は存在する`null`も保持します。`Vec::fromIterable(items: $vec)`へ既存の`Vec`を渡した場合は、そのインスタンスをそのまま返します。
 
+## 集計・分類・並べ替え
+
+未リリース：この節の操作は`main`にあり、最新タグ`v0.3.0`には含まれません。
+
+```php
+use Catenary\Vec;
+
+$lines = Vec::of(
+    ['sku' => 'A-1', 'category' => 'book', 'price' => 1200],
+    ['sku' => 'B-7', 'category' => 'food', 'price' => 300],
+    ['sku' => 'A-2', 'category' => 'book', 'price' => 800],
+);
+
+$lines->count(predicate: fn (array $line): bool => $line['price'] >= 800); // 2
+$lines->map(mapper: fn (array $line): int => $line['price'])->sum();       // 2300
+
+$byCategory = $lines->groupBy(keyOf: fn (array $line): string => $line['category']);
+$byCategory->keys()->toList();                        // ['book', 'food']
+$byCategory->get(key: 'book')->getOrThrow()->count(); // 2
+
+$lines->minBy(keyOf: fn (array $line): int => $line['price'])->getOrThrow()['sku']; // 'B-7'
+$lines->sortedBy(keyOf: fn (array $line): int => $line['price'])
+    ->map(mapper: fn (array $line): string => $line['sku'])
+    ->mkString(formatter: fn (string $sku): string => $sku, separator: ', '); // 'B-7, A-2, A-1'
+
+Vec::of(3, 1, 3, 2, 1)->unique()->toList();                                           // [3, 1, 2]
+Vec::of(1, 2, 3)->reduce(reducer: fn (int $a, int $b): int => $a * $b)->getOrThrow(); // 6
+Vec::of(1, 2, 3)->zip(other: ['a', 'b'])->toList();                                   // [[1, 'a'], [2, 'b']]
+Vec::of(1, 2, 5, 1)->takeWhile(predicate: fn (int $n): bool => $n < 3)->toList();     // [1, 2]
+Vec::of(1, 2, 3)->reversed()->toList();                                               // [3, 2, 1]
+Vec::of(1, '1')->contains(value: '1');                                                // true
+Vec::of(1)->contains(value: '1');                                                     // false
+```
+
+`groupBy`は`Dict<グループキー, Vec<元の値>>`を返します。グループは最初に現れた順で、各グループ内も元の順序です。グループキーの整数`1`と文字列`'1'`は別のグループになります。
+
+`sum()`はint/floatだけを加算し、空なら整数0、非数値なら`TypeError`です。`reduce`は初期値を使わず先頭の値から結合し、空のリストでは`None`を返します。`count`に述語を渡すと全件を一回ずつ判定し、引数なしなら従来どおり定数時間で要素数を返します。`mkString`は文字列化のコールバックを必須にします。
+
+`sortedBy`・`minBy`・`maxBy`は、各値のキーを一回だけ計算します。数値キーは数値として、文字列キーはバイト列として比較します。そのため文字列の`'10'`は`'9'`より前になります。数値として並べる場合は数値のキーを返してください。数値と文字列が混在するキーは`TypeError`、`NAN`のキーは`InvalidArgumentException`です。`sortedBy`は同点の順序を保ち、`minBy`・`maxBy`は同点のうち最初の値を返します。比較処理を自分で書く場合は`sorted`を使います。
+
+`unique()`は整数・文字列の値について、型を区別して最初の出現を残します。それ以外の型の値は`TypeError`になるため、キーを明示する`uniqueBy`を使います。`contains`は`===`で比較します。値オブジェクトを独自の等価判定で探す場合は`any`を使います。
+
+`zip`は短い方の長さで終了し、相手のiterableをそれより先まで読みません。`takeWhile`は条件を満たす先頭の値を残し、`dropWhile`はそれを読み飛ばします。どちらも最初の不一致より後の値は判定しません。
+
 ## 値がない場合を扱う
 
 ```php
@@ -79,6 +125,22 @@ Option::some(value: 1)->mapNullable(mapper: fn () => null)->isNone();  // true
 
 欠損時に値用のコールバックは実行しません。`getOrElse`の代替処理は欠損時だけ実行します。`fold($ifNone, $ifSome)`は対応する一方だけを実行し、`getOrThrow`には必要時に例外を作る処理も渡せます。
 
+以下の3メソッドは未リリースです（`main`にあり、`v0.3.0`には含まれません）。
+
+```php
+use Catenary\Option;
+
+$email = Option::fromNullable(value: $row['email'] ?? null);
+
+$email->getOrNull();                      // 値、または欠損時のnull
+$email->getOrDefault(default: 'unknown'); // 値、または欠損時だけ既定値
+$email->orElse(alternative: fn (): Option => Option::fromNullable(value: $row['contact'] ?? null));
+
+Option::some(value: null)->getOrDefault(default: 'unknown'); // null：存在するnullは置き換えない
+```
+
+`getOrNull`は、nullableな引数やDTOへ値を渡す境界で使います。存在する`null`と欠損はどちらも`null`になるため、区別が必要な箇所では`fold`を使ってください。`getOrDefault`の既定値はcallableでも実行しません。`orElse`は欠損の場合だけ代わりの`Option`を評価します。
+
 ## キーを保って値を扱う
 
 ```php
@@ -96,6 +158,25 @@ $labels->get(key: 'memo')->getOrThrow(); // null：元の辞書は変更しな�
 ```
 
 `Dict::fromPairs`と`Vec::keyBy`は重複キーを`InvalidArgumentException`で拒否します。上書きには`with`を使い、既存キーの位置は保ちます。走査と`toPairs()`は`[キー, 値]`の組を返すため、整数`1`と文字列`'1'`を混同しません。
+
+### 配列から作る
+
+未リリース：`fromArray`と組の検査は`main`にあり、`v0.3.0`には含まれません。
+
+```php
+use Catenary\Dict;
+
+$prices = Dict::fromArray(array: ['apple' => 120, 'pear' => 90]);
+
+$prices->get(key: 'apple')->getOrThrow(); // 120
+$prices->toArray();                       // ['apple' => 120, 'pear' => 90]
+
+Dict::fromArray(array: [10 => 'a'])->has(key: '10'); // false：配列の整数キーは整数キーのまま
+```
+
+`fromArray`はPHP配列のキーと値を一回の走査でそのまま取り込みます。組を作らないため、`fromPairs`より少ない処理で構築できます。PHPは配列へ書き込むときに`'1'`のような数値文字列キーを整数キーへ変えるため、`['1' => 'a']`は整数キー`1`を持つ辞書になります。文字列キー`'1'`が必要な辞書は`fromPairs`で作ります。
+
+`fromPairs`と`flatMap`は、受け取った項目を実行時にも検査します。二要素の`[キー, 値]`でない配列は`InvalidArgumentException`、配列でない項目と、整数でも文字列でもないキーは`TypeError`です。要素が足りない組や余分な要素を持つ組を、推測で受け入れることはありません。
 
 ### 辞書の絞り込み・検索・集約・結合
 
@@ -190,6 +271,95 @@ $snapshot->toList(); // [0, 2, 4]
 
 `take(0)`は入力を開きません。`first`・`isEmpty`が確認するのは高々一つの**出力要素**です。前段の`filter`で多くの入力を読む場合があり、無限入力に一致がなければ終了しません。`fold`・`toVec`には有限の出力が必要です。入力資源の解放はジェネレータの`finally`で記述します。
 
+以下の4メソッドは未リリースです（`main`にあり、`v0.3.0`には含まれません）。
+
+```php
+$stream->takeWhile(predicate: fn (int $number): bool => $number * $number < 50)
+    ->toVec()->toList(); // [0, 1, 2, 3, 4, 5, 6, 7]
+
+$stream->find(predicate: fn (int $number): bool => $number > 0 && $number % 7 === 0)
+    ->getOrThrow(); // 7
+
+$stream->chunk(size: 3)->take(count: 2)
+    ->map(mapper: fn (Vec $chunk): array => $chunk->toList())
+    ->toVec()->toList(); // [[0, 1, 2], [3, 4, 5]]
+```
+
+`takeWhile`は条件で無限の入力を区切れます。最初に不一致となった値は読みますが出力せず、それより先は読みません。`dropWhile`は先頭の合致する値を読み飛ばし、残りは判定せずに返します。`find`は最初に合致した出力で読取りを止めます。`chunk`は値を`Vec`にまとめ、満たされた時点で一つずつ返します。件数を区切って保存するような一括処理に使えます。
+
+## JSONへ出力する
+
+未リリース：この節の動作は`main`にあり、`v0.3.0`では`json_encode`の結果が`{}`になります。
+
+```php
+use Catenary\Dict;
+use Catenary\Option;
+use Catenary\Vec;
+
+json_encode(Vec::of(1, 2));                                  // [1,2]
+json_encode(Dict::fromArray(array: ['a' => 1]));             // {"a":1}
+json_encode(Dict::fromArray(array: [10 => 'x', 20 => 'y'])); // {"10":"x","20":"y"}
+json_encode(Dict::empty());                                  // {}
+json_encode(Option::some(value: 5));                         // 5
+json_encode(Option::none());                                 // null
+```
+
+`Vec`は空の場合も含めJSON配列、`Dict`は空の場合やキーが0・1・2の場合も含めJSONオブジェクトになります。`Option`は存在する値をその値として、欠損を`null`として出力します。JSONでは`Some(null)`と`None`を区別できません。
+
+JSONオブジェクトのキーは文字列です。整数`1`と文字列`'1'`の両方を持つ`Dict`は衝突するため、`InvalidArgumentException`になります。NULバイトで始まるキーも、PHPがオブジェクトのメンバーとして出力できないため拒否します。これらのキーを損失なく出力するには`toPairs()`を使います。`Stream`は対象外です。`toVec()`で実体化してから出力してください。
+
+## ドメインモデルで使う
+
+`Vec`と`Dict`は`final`です。ドメインの集合は継承せず、包んで規則を持たせます。
+
+```php
+use Catenary\Option;
+use Catenary\Vec;
+
+final readonly class OrderLines
+{
+    /** @param Vec<OrderLine> $lines */
+    private function __construct(private Vec $lines)
+    {
+    }
+
+    public static function empty(): self
+    {
+        return new self(lines: Vec::empty());
+    }
+
+    public function add(OrderLine $line): self
+    {
+        if ($this->lines->any(predicate: fn (OrderLine $each): bool => $each->sku === $line->sku)) {
+            throw new DomainException('The SKU is already in this order.');
+        }
+        return new self(lines: $this->lines->append(value: $line));
+    }
+
+    public function total(): int
+    {
+        return $this->lines->fold(
+            initial: 0,
+            reducer: fn (int $sum, OrderLine $line): int => $sum + $line->subtotal(),
+        );
+    }
+
+    /** @return Option<OrderLine> */
+    public function find(string $sku): Option
+    {
+        return $this->lines->find(predicate: fn (OrderLine $line): bool => $line->sku === $sku);
+    }
+}
+```
+
+- **規則は包む側に置く。** 重複の禁止や上限などの不変条件は、`Vec`を包むクラスのコンストラクタと変更メソッドで守ります。`Vec`自体は要素の内容を検査しません。
+- **見つからない場合を`Option`で返す。** 利用側は`getOrThrow(fn () => new OrderLineNotFound(...))`で例外にするか、`getOrNull()`でnullableな境界へ渡すかを選べます。
+- **境界では明示的に変換する。** 保存・応答・他ライブラリとの受渡しでは、`toList()`・`toArray()`・`toPairs()`でPHP配列へ変換します。
+- **要素は不変の値にする。** コンテナの不変性は浅いため、要素には`readonly`な値オブジェクトを使います。
+- **型は静的解析で確かめる。** 要素の型は実行時に検査しないので、利用先でもPHPStanまたはPsalmを有効にします。
+
+この形の実行できる全体例は[examples/first-class-collection.php](examples/first-class-collection.php)と[examples/Ordering](examples/Ordering)にあります（未リリースの`groupBy`・`maxBy`・`sortedBy`も使っています）。
+
 ## 導入
 
 利用先の`composer.json`にVCSリポジトリとタグ版の依存を追加します。既存の他の依存・repositories設定は維持してください。GitHubのタグ公開とPackagistへの登録は別の操作です。
@@ -216,8 +386,11 @@ composer update catenary/collections --with-dependencies
 - 要素のジェネリクスはPHPStan・Psalmで確認します。PHP実行時に格納した全要素の型を検査する仕組みではありません。
 - 不変性は浅いものです。格納構造は変更しませんが、要素内のオブジェクトや参照を再帰的に複製・凍結しません。
 - `Vec`・`Dict`はPHP配列を利用します。`append`・`with`を大量に繰り返すより、一括構築に`fromIterable`・`fromPairs`を使うとコピーを抑えられます。
+- 未リリース（`main`）の`Dict`は、値をPHP配列にそのキーのまま保持します。`v0.3.0`と比べ、測定した入力では保持メモリが減り、キー検索の時間が短くなりました。一方、`toPairs()`と走査は呼出しのたびに組を生成します。大きな辞書では、`get`・`mapValues`・`fold`・`toArray()`など組を作らない操作が適しています。測定条件と結果は[ベンチマーク](benchmarks/README.md)にあります。
 - コールバックの例外はそのまま伝播します。評価時点・呼出し順序・キー・`null`の扱いも公開契約です。
-- オブジェクトの`serialize()`結果は安定した保存形式として保証しません。保存や通信では、用途に合わせて値を明示的に変換してください。
+- `Vec`を`foreach`で直接走査すると、値を一つずつイテレータ経由で受け取ります。件数の多いループでは、複製なしで返る`toList()`の配列を走査する方が処理が少なくなります。全件を処理するなら`Vec`、途中で打ち切る場合や全件を保持したくない場合は`Stream`が適しています。
+- コールバックは厳密な型付けのコードから直接呼び出します。コールバックが`int`を宣言した引数に`'5'`が渡ると、変換せず`TypeError`になります。
+- オブジェクトの`serialize()`結果は安定した保存形式として保証しません。保存や通信では、用途に合わせて値を明示的に変換してください。`v0.3.0`以前で`serialize()`した`Dict`は、未リリース（`main`）のコードでは復元できず`Error`になります。
 
 詳細は[API契約と計算量](docs/contracts.md)に記載しています。
 
@@ -235,4 +408,4 @@ composer bench
 
 `composer check`は実行テスト、PHPStan最大レベル、Psalmレベル1、型推論・不正な型の拒否、英日PHPDoc、PSR-12、実行例を検証します。CIはPHP 8.3・8.4・8.5、最小依存、開発依存なしの導入を検証対象にしています。全クラスと名前付き関数・メソッドの説明は英語と日本語の両方で保守します。
 
-[開発・互換性方針](CONTRIBUTING.md) · [API契約](docs/contracts.md) · [ベンチマーク](benchmarks/README.md) · [実行例](examples/basic.php) · [移行ガイド](docs/migration-to-catenary.md) · [MITライセンス](LICENSE)
+[開発・互換性方針](CONTRIBUTING.md) · [API契約](docs/contracts.md) · [ベンチマーク](benchmarks/README.md) · [実行例](examples/basic.php) · [ドメインモデルの例](examples/first-class-collection.php) · [移行ガイド](docs/migration-to-catenary.md) · [MITライセンス](LICENSE)

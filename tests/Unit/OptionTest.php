@@ -175,4 +175,58 @@ final class OptionTest extends TestCase
             );
         }
     }
+
+    /**
+     * Reads a value directly as null or a supplied default without invoking anything.
+     * 何も呼び出さず、値をnullまたは指定した既定値として直接取り出します。
+     *
+     * @return void
+     */
+    public function testGetOrNullAndGetOrDefaultReadWithoutCallbacks(): void
+    {
+        // GIVEN: A callable used as a plain default value / 通常の既定値として渡すcallableです。
+        $callable = fn () => throw new LogicException('A value default must not be invoked.');
+
+        // WHEN / THEN: Presence wins, including a present null / 存在するnullも含め、存在する値を優先します。
+        self::assertSame(3, Option::some(value: 3)->getOrNull());
+        self::assertSame(0, Option::some(value: 0)->getOrNull());
+        self::assertNull(Option::none()->getOrNull());
+        self::assertNull(Option::some(value: null)->getOrNull());
+        self::assertSame(0, Option::some(value: 0)->getOrDefault(default: 9));
+        self::assertNull(Option::some(value: null)->getOrDefault(default: 9));
+        self::assertSame(9, Option::none()->getOrDefault(default: 9));
+        self::assertNull(Option::none()->getOrDefault(default: null));
+        self::assertSame($callable, Option::none()->getOrDefault(default: $callable));
+        self::assertSame('kept', Option::some(value: 'kept')->getOrDefault(default: $callable));
+    }
+
+    /**
+     * Keeps a present option, including Some(null), and evaluates the alternative only when absent.
+     * Some(null)を含め存在するOptionはそのまま返し、欠損時だけ代わりのOptionを評価します。
+     *
+     * @return void
+     */
+    public function testOrElseEvaluatesTheAlternativeOnlyWhenAbsent(): void
+    {
+        // GIVEN: A counted alternative / 呼出し回数を数える代替処理です。
+        $calls = 0;
+        $alternative = Option::some(value: 2);
+        $supply = function () use (&$calls, $alternative): Option {
+            ++$calls;
+            return $alternative;
+        };
+        $presentNull = Option::some(value: null);
+
+        // WHEN / THEN: The same instances come back and the alternative runs once / 同じインスタンスを返し、代替は一回だけ実行します。
+        self::assertSame($presentNull, $presentNull->orElse(alternative: $supply));
+        self::assertSame(0, $calls);
+        self::assertSame($alternative, Option::none()->orElse(alternative: $supply));
+        self::assertSame(1, $calls);
+        self::assertTrue(Option::none()->orElse(alternative: fn (): Option => Option::none())->isNone());
+        self::assertSame(
+            'fallback',
+            Option::none()->orElse(alternative: fn (): Option => Option::none())
+                ->orElse(alternative: fn (): Option => Option::some(value: 'fallback'))->getOrThrow(),
+        );
+    }
 }

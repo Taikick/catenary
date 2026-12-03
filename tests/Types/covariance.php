@@ -74,6 +74,28 @@ function supportedVariance(DateTimeImmutable $date): void
             $latest === null || $next > $latest ? $next : $latest,
     );
     echo $latestDate?->format('Y');
+    $byYear = $dates->groupBy(keyOf: fn (DateTimeInterface $value): string => $value->format('Y'));
+    echo implode(',', dateLabels(
+        values: $byYear->values()->flatMap(mapper: fn (Vec $group): Vec => $group)
+            ->sortedBy(keyOf: fn (DateTimeInterface $value): int => $value->getTimestamp())
+            ->reversed()
+            ->takeWhile(predicate: fn (DateTimeInterface $value): bool => $value->getTimestamp() > 0),
+        indexed: Dict::fromArray(array: ['date' => $date]),
+        optional: $dates->maxBy(keyOf: fn (DateTimeInterface $value): int => $value->getTimestamp())
+            ->orElse(alternative: fn (): Option => $dates->reduce(
+                reducer: fn (DateTimeInterface $latest, DateTimeInterface $next): DateTimeInterface =>
+                    $next > $latest ? $next : $latest,
+            )),
+        stream: $dates->stream()
+            ->dropWhile(predicate: fn (DateTimeInterface $value): bool => $value->getTimestamp() < 0)
+            ->chunk(size: 2)
+            ->flatMap(mapper: fn (Vec $chunk): Vec => $chunk),
+    ));
+    echo $dates->stream()->find(predicate: fn (DateTimeInterface $value): bool => $value->getTimestamp() > 0)
+        ->getOrNull()?->format('Y');
+    echo $dates->zip(other: $dates)->count(
+        predicate: fn (array $pair): bool => $pair[0]->getTimestamp() === $pair[1]->getTimestamp(),
+    );
     $visits = 0;
     Vec::of($date)->map(function (DateTimeInterface $value) use (&$visits): string {
         ++$visits;
