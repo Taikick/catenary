@@ -223,3 +223,118 @@ function psalmDictExtensionInference(int $number, string $text, ?string $nullabl
     $widePartition = $wide->partition(predicate: fn (int|string $value, int|string $key): bool => $value === $key);
     /** @psalm-check-type-exact $widePartition = array{Dict<int|string, int|string>, Dict<int|string, int|string>} */
 }
+
+
+/**
+ * Checks list, option, stream and array-boundary additions with exact inferred types.
+ * リスト・Option・Stream・配列境界の追加APIについて、推論した正確な型を検査します。
+ *
+ * @param list<int> $numbers
+ * @param list<string> $strings
+ * @param array<string, int> $byName
+ * @param array<int, string> $byId
+ * @param string|null $nullable
+ * @param int $number
+ * @param string $text
+ * @return void
+ */
+function psalmCollectionAdditionInference(
+    array $numbers,
+    array $strings,
+    array $byName,
+    array $byId,
+    ?string $nullable,
+    int $number,
+    string $text,
+): void {
+    $vec = Vec::fromIterable(items: $numbers);
+    $size = $vec->count();
+    /** @psalm-check-type-exact $size = int */
+    $matching = $vec->count(predicate: fn (int $n): bool => $n > 0);
+    /** @psalm-check-type-exact $matching = int */
+    $contains = $vec->contains(value: $text);
+    /** @psalm-check-type-exact $contains = bool */
+    $total = $vec->sum();
+    /** @psalm-check-type-exact $total = int|float */
+    $formatted = $vec->mkString(formatter: fn (int $n): string => 'n' . $n, separator: ',');
+    /** @psalm-check-type-exact $formatted = string */
+    $groups = $vec->groupBy(keyOf: fn (int $n): string => $text);
+    /** @psalm-check-type-exact $groups = Dict<string, Vec<int>> */
+    $parity = $vec->groupBy(keyOf: fn (int $n): int => $n % 2);
+    /** @psalm-check-type-exact $parity = Dict<int<-1, 1>, Vec<int>> */
+    $mixedGroups = $vec->groupBy(keyOf: fn (int $n): int|string => $n > 0 ? $number : $text);
+    /** @psalm-check-type-exact $mixedGroups = Dict<int|string, Vec<int>> */
+    $emptyGroups = Vec::empty()->groupBy(keyOf: fn (): string => $text);
+    /** @psalm-check-type-exact $emptyGroups = Dict<string, Vec<never>> */
+    $reduced = $vec->reduce(reducer: fn (int $sum, int $n): int => $sum + $n);
+    /** @psalm-check-type-exact $reduced = Option<int> */
+    $joined = $vec->reduce(reducer: fn (int|string $joined, int $n): string => $joined . $n);
+    /** @psalm-check-type-exact $joined = Option<int|non-falsy-string> */
+    $smallest = $vec->minBy(keyOf: fn (int $n): int => -$n);
+    /** @psalm-check-type-exact $smallest = Option<int> */
+    $largest = $vec->maxBy(keyOf: fn (int $n): string => $text);
+    /** @psalm-check-type-exact $largest = Option<int> */
+    $emptySmallest = Vec::empty()->minBy(keyOf: fn (): float => 1.5);
+    /** @psalm-check-type-exact $emptySmallest = Option<never> */
+    $sorted = $vec->sortedBy(keyOf: fn (int $n): float => $n / 2);
+    /** @psalm-check-type-exact $sorted = Vec<int> */
+    $reversed = $vec->reversed();
+    /** @psalm-check-type-exact $reversed = Vec<int> */
+    $zipped = $vec->zip(other: $strings);
+    /** @psalm-check-type-exact $zipped = Vec<list{int, string}> */
+    $zippedVec = $vec->zip(other: $vec);
+    /** @psalm-check-type-exact $zippedVec = Vec<list{int, int}> */
+    $taken = $vec->takeWhile(predicate: fn (int $n): bool => $n > 0);
+    /** @psalm-check-type-exact $taken = Vec<int> */
+    $dropped = $vec->dropWhile(predicate: fn (int $n): bool => $n > 0);
+    /** @psalm-check-type-exact $dropped = Vec<int> */
+    $unique = $vec->unique();
+    /** @psalm-check-type-exact $unique = Vec<int> */
+    $json = $vec->jsonSerialize();
+    /** @psalm-check-type-exact $json = list<int> */
+
+    $option = Option::fromNullable(value: $nullable);
+    $orNull = $option->getOrNull();
+    /** @psalm-check-type-exact $orNull = null|string */
+    $absentNull = Option::none()->getOrNull();
+    /** @psalm-check-type-exact $absentNull = null */
+    $orDefault = Option::some(value: $number)->getOrDefault(default: $text);
+    /** @psalm-check-type-exact $orDefault = int|string */
+    $absentDefault = Option::none()->getOrDefault(default: $text);
+    /** @psalm-check-type-exact $absentDefault = string */
+    $nullDefault = $option->getOrDefault(default: null);
+    /** @psalm-check-type-exact $nullDefault = null|string */
+    $alternative = Option::some(value: $number)->orElse(alternative: fn (): Option => Option::some(value: $text));
+    /** @psalm-check-type-exact $alternative = Option<int|string> */
+    $absentAlternative = Option::none()->orElse(alternative: fn (): Option => Option::fromNullable(value: $nullable));
+    /** @psalm-check-type-exact $absentAlternative = Option<string> */
+    $keptPresent = Option::some(value: $number)->orElse(alternative: fn (): Option => Option::none());
+    /** @psalm-check-type-exact $keptPresent = Option<int> */
+    $optionJson = $option->jsonSerialize();
+    /** @psalm-check-type-exact $optionJson = null|string */
+
+    $fromNames = Dict::fromArray(array: $byName);
+    /** @psalm-check-type-exact $fromNames = Dict<string, int> */
+    $fromIds = Dict::fromArray(array: $byId);
+    /** @psalm-check-type-exact $fromIds = Dict<int, string> */
+    $fromEmpty = Dict::fromArray(array: []);
+    /** @psalm-check-type-exact $fromEmpty = Dict<never, never> */
+    $fromList = Dict::fromArray(array: $strings);
+    /** @psalm-check-type-exact $fromList = Dict<int<0, max>, string> */
+    $roundTrip = $fromNames->toArray();
+    /** @psalm-check-type-exact $roundTrip = array<string, int> */
+    $object = $fromNames->jsonSerialize();
+    /** @psalm-check-type-exact $object = \stdClass */
+
+    $stream = Stream::fromFactory(factory: fn (): array => $numbers);
+    $found = $stream->find(predicate: fn (int $n): bool => $n > 0);
+    /** @psalm-check-type-exact $found = Option<int> */
+    $lazyTaken = $stream->takeWhile(predicate: fn (int $n): bool => $n > 0);
+    /** @psalm-check-type-exact $lazyTaken = Stream<int> */
+    $lazyDropped = $stream->dropWhile(predicate: fn (int $n): bool => $n > 0);
+    /** @psalm-check-type-exact $lazyDropped = Stream<int> */
+    $chunks = $stream->chunk(size: 2);
+    /** @psalm-check-type-exact $chunks = Stream<Vec<int>> */
+    $materialized = $stream->map(mapper: fn (int $n): string => (string) $n)->chunk(size: 2)->toVec();
+    /** @psalm-check-type-exact $materialized = Vec<Vec<decimal-int-string>> */
+}

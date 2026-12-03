@@ -1,0 +1,598 @@
+{
+    "environment": {
+        "php": "8.5.13",
+        "os": "Darwin",
+        "architecture": "arm64",
+        "xdebug_loaded": false,
+        "memory_limit": "128M",
+        "opcache_cli": "0",
+        "jit": "disable",
+        "jit_buffer_size": "64M",
+        "size": 20000,
+        "iterations": 7
+    },
+    "results": {
+        "unique_integer_ids": {
+            "native_strict_key_loop": {
+                "median_ms": 0.877,
+                "median_additional_peak_bytes": 2756752
+            },
+            "vec_unique_by": {
+                "median_ms": 0.9852,
+                "median_additional_peak_bytes": 1585864
+            },
+            "vec_unique": {
+                "median_ms": 0.3473,
+                "median_additional_peak_bytes": 1585480
+            }
+        },
+        "map_then_take_10": {
+            "eager": {
+                "median_ms": 0.4503,
+                "median_additional_peak_bytes": 1057424
+            },
+            "lazy": {
+                "median_ms": 0.0974,
+                "median_additional_peak_bytes": 532520
+            }
+        },
+        "find_first": {
+            "filter_then_first": {
+                "median_ms": 0.3733,
+                "median_additional_peak_bytes": 464
+            },
+            "direct_find": {
+                "median_ms": 0.0003,
+                "median_additional_peak_bytes": 464
+            }
+        },
+        "any_first": {
+            "filter_then_nonempty": {
+                "median_ms": 0.3857,
+                "median_additional_peak_bytes": 296
+            },
+            "direct_any": {
+                "median_ms": 0.0001,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "every_first": {
+            "filter_then_count": {
+                "median_ms": 0.4618,
+                "median_additional_peak_bytes": 528520
+            },
+            "direct_every": {
+                "median_ms": 0.0001,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "find_middle": {
+            "filter_then_first": {
+                "median_ms": 0.3741,
+                "median_additional_peak_bytes": 464
+            },
+            "direct_find": {
+                "median_ms": 0.1885,
+                "median_additional_peak_bytes": 464
+            }
+        },
+        "any_middle": {
+            "filter_then_nonempty": {
+                "median_ms": 0.3618,
+                "median_additional_peak_bytes": 296
+            },
+            "direct_any": {
+                "median_ms": 0.1734,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "every_middle": {
+            "filter_then_count": {
+                "median_ms": 0.4607,
+                "median_additional_peak_bytes": 528520
+            },
+            "direct_every": {
+                "median_ms": 0.1861,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "find_last": {
+            "filter_then_first": {
+                "median_ms": 0.3624,
+                "median_additional_peak_bytes": 464
+            },
+            "direct_find": {
+                "median_ms": 0.3615,
+                "median_additional_peak_bytes": 464
+            }
+        },
+        "any_last": {
+            "filter_then_nonempty": {
+                "median_ms": 0.3622,
+                "median_additional_peak_bytes": 296
+            },
+            "direct_any": {
+                "median_ms": 0.3466,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "every_last": {
+            "filter_then_count": {
+                "median_ms": 0.4615,
+                "median_additional_peak_bytes": 528520
+            },
+            "direct_every": {
+                "median_ms": 0.3677,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "find_missing": {
+            "filter_then_first": {
+                "median_ms": 0.381,
+                "median_additional_peak_bytes": 440
+            },
+            "direct_find": {
+                "median_ms": 0.3635,
+                "median_additional_peak_bytes": 440
+            }
+        },
+        "any_missing": {
+            "filter_then_nonempty": {
+                "median_ms": 0.3755,
+                "median_additional_peak_bytes": 80
+            },
+            "direct_any": {
+                "median_ms": 0.3418,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "every_missing": {
+            "filter_then_count": {
+                "median_ms": 0.4582,
+                "median_additional_peak_bytes": 528520
+            },
+            "direct_every": {
+                "median_ms": 0.366,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "reuse_existing_vec": {
+            "recollect_iterator": {
+                "median_ms": 0.2695,
+                "median_additional_peak_bytes": 528968
+            },
+            "reuse_snapshot": {
+                "median_ms": 0.0001,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "dict_filter_typed_keys": {
+            "native_pair_loop": {
+                "median_ms": 0.7698,
+                "median_additional_peak_bytes": 2426296
+            },
+            "dict_filter": {
+                "median_ms": 1.9934,
+                "median_additional_peak_bytes": 3737240
+            }
+        },
+        "dict_find_first": {
+            "filter_then_first_pair": {
+                "median_ms": 1.4887,
+                "median_additional_peak_bytes": 1296
+            },
+            "direct_find": {
+                "median_ms": 0.0004,
+                "median_additional_peak_bytes": 680
+            }
+        },
+        "dict_any_first": {
+            "filter_then_nonempty": {
+                "median_ms": 1.4858,
+                "median_additional_peak_bytes": 864
+            },
+            "direct_any": {
+                "median_ms": 0.0002,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "dict_every_first": {
+            "filter_then_count": {
+                "median_ms": 2.0988,
+                "median_additional_peak_bytes": 4587768
+            },
+            "direct_every": {
+                "median_ms": 0.0002,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "dict_find_middle": {
+            "filter_then_first_pair": {
+                "median_ms": 1.7803,
+                "median_additional_peak_bytes": 1296
+            },
+            "direct_find": {
+                "median_ms": 0.8505,
+                "median_additional_peak_bytes": 680
+            }
+        },
+        "dict_any_middle": {
+            "filter_then_nonempty": {
+                "median_ms": 1.7423,
+                "median_additional_peak_bytes": 864
+            },
+            "direct_any": {
+                "median_ms": 0.8568,
+                "median_additional_peak_bytes": 32
+            }
+        },
+        "dict_every_middle": {
+            "filter_then_count": {
+                "median_ms": 2.3937,
+                "median_additional_peak_bytes": 4587768
+            },
+            "direct_every": {
+                "median_ms": 0.8497,
+                "median_additional_peak_bytes": 32
+            }
+        },
+        "dict_find_last": {
+            "filter_then_first_pair": {
+                "median_ms": 1.758,
+                "median_additional_peak_bytes": 1296
+            },
+            "direct_find": {
+                "median_ms": 1.6995,
+                "median_additional_peak_bytes": 680
+            }
+        },
+        "dict_any_last": {
+            "filter_then_nonempty": {
+                "median_ms": 1.753,
+                "median_additional_peak_bytes": 864
+            },
+            "direct_any": {
+                "median_ms": 1.6884,
+                "median_additional_peak_bytes": 32
+            }
+        },
+        "dict_every_last": {
+            "filter_then_count": {
+                "median_ms": 2.3664,
+                "median_additional_peak_bytes": 4587768
+            },
+            "direct_every": {
+                "median_ms": 1.7226,
+                "median_additional_peak_bytes": 32
+            }
+        },
+        "dict_find_missing": {
+            "filter_then_first_pair": {
+                "median_ms": 1.8037,
+                "median_additional_peak_bytes": 168
+            },
+            "direct_find": {
+                "median_ms": 1.6825,
+                "median_additional_peak_bytes": 440
+            }
+        },
+        "dict_any_missing": {
+            "filter_then_nonempty": {
+                "median_ms": 1.7564,
+                "median_additional_peak_bytes": 168
+            },
+            "direct_any": {
+                "median_ms": 1.6907,
+                "median_additional_peak_bytes": 32
+            }
+        },
+        "dict_every_missing": {
+            "filter_then_count": {
+                "median_ms": 2.352,
+                "median_additional_peak_bytes": 4587768
+            },
+            "direct_every": {
+                "median_ms": 1.693,
+                "median_additional_peak_bytes": 32
+            }
+        },
+        "dict_merge_typed_keys": {
+            "native_encoded_pair_loop": {
+                "median_ms": 5.2207,
+                "median_additional_peak_bytes": 18714168
+            },
+            "dict_merge": {
+                "median_ms": 2.145,
+                "median_additional_peak_bytes": 17945136
+            }
+        },
+        "dict_typed_keys_without_export": {
+            "dict_filter": {
+                "median_ms": 1.7934,
+                "median_additional_peak_bytes": 1638624
+            },
+            "dict_merge": {
+                "median_ms": 0.7147,
+                "median_additional_peak_bytes": 3932408
+            },
+            "dict_group_by": {
+                "median_ms": 5.5313,
+                "median_additional_peak_bytes": 5412096
+            },
+            "dict_partition": {
+                "median_ms": 2.2722,
+                "median_additional_peak_bytes": 3605144
+            },
+            "dict_flat_map": {
+                "median_ms": 12.1403,
+                "median_additional_peak_bytes": 10487088
+            }
+        },
+        "dict_group_by_typed_keys": {
+            "native_encoded_pair_loop": {
+                "median_ms": 3.0721,
+                "median_additional_peak_bytes": 9724400
+            },
+            "dict_group_by": {
+                "median_ms": 7.1043,
+                "median_additional_peak_bytes": 13657384
+            }
+        },
+        "dict_partition_typed_keys": {
+            "native_pair_loop": {
+                "median_ms": 1.5893,
+                "median_additional_peak_bytes": 9434952
+            },
+            "dict_partition": {
+                "median_ms": 3.5822,
+                "median_additional_peak_bytes": 12712200
+            }
+        },
+        "dict_flat_map_typed_keys": {
+            "native_unique_pair_loop": {
+                "median_ms": 10.5758,
+                "median_additional_peak_bytes": 29276576
+            },
+            "dict_flat_map": {
+                "median_ms": 16.6371,
+                "median_additional_peak_bytes": 28347464
+            }
+        },
+        "dict_build_integer_keys": {
+            "native_strict_key_loop": {
+                "median_ms": 0.983,
+                "median_additional_peak_bytes": 2490456
+            },
+            "dict_from_pairs": {
+                "median_ms": 0.7022,
+                "median_additional_peak_bytes": 1966232
+            },
+            "dict_from_array": {
+                "median_ms": 0.2725,
+                "median_additional_peak_bytes": 1966136
+            }
+        },
+        "dict_build_string_keys": {
+            "native_strict_key_loop": {
+                "median_ms": 0.8253,
+                "median_additional_peak_bytes": 2621456
+            },
+            "dict_from_pairs": {
+                "median_ms": 1.3585,
+                "median_additional_peak_bytes": 1966232
+            },
+            "dict_from_array": {
+                "median_ms": 0.8787,
+                "median_additional_peak_bytes": 1966136
+            }
+        },
+        "dict_build_numeric_string_keys": {
+            "native_strict_key_loop": {
+                "median_ms": 0.8083,
+                "median_additional_peak_bytes": 2490456
+            },
+            "dict_from_pairs": {
+                "median_ms": 2.6562,
+                "median_additional_peak_bytes": 3801328
+            }
+        },
+        "dict_lookup_integer_keys": {
+            "native_array_key_exists": {
+                "median_ms": 0.1602,
+                "median_additional_peak_bytes": 0
+            },
+            "dict_has": {
+                "median_ms": 0.4282,
+                "median_additional_peak_bytes": 0
+            },
+            "dict_get_or_default": {
+                "median_ms": 0.6782,
+                "median_additional_peak_bytes": 0
+            },
+            "dict_get_option": {
+                "median_ms": 1.8497,
+                "median_additional_peak_bytes": 80
+            }
+        },
+        "dict_lookup_string_keys": {
+            "native_array_key_exists": {
+                "median_ms": 0.2683,
+                "median_additional_peak_bytes": 0
+            },
+            "dict_has": {
+                "median_ms": 0.7484,
+                "median_additional_peak_bytes": 0
+            },
+            "dict_get_or_default": {
+                "median_ms": 1.0528,
+                "median_additional_peak_bytes": 0
+            },
+            "dict_get_option": {
+                "median_ms": 2.1482,
+                "median_additional_peak_bytes": 80
+            }
+        },
+        "dict_lookup_string_keys_beside_integer_key": {
+            "dict_has": {
+                "median_ms": 0.814,
+                "median_additional_peak_bytes": 0
+            },
+            "dict_get_or_default": {
+                "median_ms": 1.1375,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "dict_lookup_numeric_code_keys": {
+            "dict_has": {
+                "median_ms": 1.4026,
+                "median_additional_peak_bytes": 40
+            },
+            "dict_get_or_default": {
+                "median_ms": 1.7972,
+                "median_additional_peak_bytes": 40
+            }
+        },
+        "dict_lookup_typed_keys": {
+            "native_encoded_isset": {
+                "median_ms": 1.1131,
+                "median_additional_peak_bytes": 64
+            },
+            "dict_has": {
+                "median_ms": 1.8687,
+                "median_additional_peak_bytes": 32
+            }
+        },
+        "dict_export_native_array": {
+            "native_array_copy_loop": {
+                "median_ms": 0.2918,
+                "median_additional_peak_bytes": 1966136
+            },
+            "dict_to_array": {
+                "median_ms": 0.0001,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "dict_export_pairs": {
+            "native_pair_loop": {
+                "median_ms": 0.4368,
+                "median_additional_peak_bytes": 4848440
+            },
+            "dict_to_pairs": {
+                "median_ms": 0.437,
+                "median_additional_peak_bytes": 4848440
+            }
+        },
+        "dict_iterate_pairs": {
+            "native_foreach": {
+                "median_ms": 0.2004,
+                "median_additional_peak_bytes": 0
+            },
+            "dict_foreach_pairs": {
+                "median_ms": 0.9319,
+                "median_additional_peak_bytes": 1232
+            },
+            "dict_to_pairs": {
+                "median_ms": 1.4703,
+                "median_additional_peak_bytes": 4848440
+            },
+            "dict_fold": {
+                "median_ms": 0.614,
+                "median_additional_peak_bytes": 384
+            }
+        },
+        "pipeline_full_traversal": {
+            "native_single_loop": {
+                "median_ms": 0.1343,
+                "median_additional_peak_bytes": 0
+            },
+            "eager_vec": {
+                "median_ms": 1.0576,
+                "median_additional_peak_bytes": 794896
+            },
+            "lazy_stream": {
+                "median_ms": 1.6101,
+                "median_additional_peak_bytes": 4576
+            }
+        },
+        "vec_iterate": {
+            "native_foreach": {
+                "median_ms": 0.0644,
+                "median_additional_peak_bytes": 0
+            },
+            "vec_foreach": {
+                "median_ms": 0.2603,
+                "median_additional_peak_bytes": 528
+            },
+            "vec_to_list_foreach": {
+                "median_ms": 0.0652,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "vec_flat_map_child_lists": {
+            "native_nested_loop": {
+                "median_ms": 0.1443,
+                "median_additional_peak_bytes": 528440
+            },
+            "vec_flat_map_arrays": {
+                "median_ms": 0.3045,
+                "median_additional_peak_bytes": 528904
+            },
+            "vec_flat_map_vecs": {
+                "median_ms": 0.4168,
+                "median_additional_peak_bytes": 528904
+            }
+        },
+        "vec_concat": {
+            "native_array_merge": {
+                "median_ms": 0.0205,
+                "median_additional_peak_bytes": 1052728
+            },
+            "vec_concat_array": {
+                "median_ms": 0.0952,
+                "median_additional_peak_bytes": 1052808
+            },
+            "vec_concat_vec": {
+                "median_ms": 0.0206,
+                "median_additional_peak_bytes": 1052808
+            }
+        },
+        "vec_sum_integers": {
+            "native_array_sum": {
+                "median_ms": 0.0223,
+                "median_additional_peak_bytes": 0
+            },
+            "vec_sum": {
+                "median_ms": 0.1181,
+                "median_additional_peak_bytes": 0
+            }
+        },
+        "vec_sort_by_integer_key": {
+            "sorted_with_comparator": {
+                "median_ms": 7.9831,
+                "median_additional_peak_bytes": 1839576
+            },
+            "sorted_by_key": {
+                "median_ms": 2.4724,
+                "median_additional_peak_bytes": 1839712
+            }
+        },
+        "vec_group_by_integer_key": {
+            "native_loop": {
+                "median_ms": 0.2079,
+                "median_additional_peak_bytes": 559664
+            },
+            "vec_group_by": {
+                "median_ms": 0.805,
+                "median_additional_peak_bytes": 561328
+            }
+        }
+    },
+    "retained_bytes": {
+        "native_array_integer_keys": 1310776,
+        "dict_integer_keys": 1310888,
+        "native_array_string_keys": 1310776,
+        "dict_string_keys": 1310888,
+        "native_encoded_typed_keys": 12541520,
+        "dict_typed_keys": 4572408
+    }
+}

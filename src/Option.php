@@ -6,6 +6,7 @@ namespace Catenary;
 
 use Catenary\Internal\None;
 use Catenary\Internal\Some;
+use JsonSerializable;
 use Throwable;
 use UnderflowException;
 
@@ -13,9 +14,12 @@ use UnderflowException;
  * Represents either a present value (including null) or absence.
  * nullを含む値の存在、または値の欠損を表します。
  *
+ * JSON has no distinct form for absence, so encoding yields the value or null.
+ * JSONには欠損を区別する表現がないため、JSONへは値またはnullとして出力します。
+ *
  * @template-covariant T
  */
-abstract readonly class Option
+abstract readonly class Option implements JsonSerializable
 {
     /**
      * Wraps a value without interpreting null as absence.
@@ -100,6 +104,43 @@ abstract readonly class Option
     }
 
     /**
+     * Returns the value, or the supplied default only on absence; the default is never invoked.
+     * 値を返し、欠損の場合だけ指定した既定値を返します。既定値がcallableでも呼び出しません。
+     *
+     * @template D
+     * @param D $default
+     * @return T|D
+     */
+    final public function getOrDefault(mixed $default): mixed
+    {
+        return $this->isSome() ? $this->getOrThrow() : $default;
+    }
+
+    /**
+     * Returns the value, or null on absence, for nullable boundaries; a present null also reads as null.
+     * nullableな境界向けに、値または欠損時のnullを返します。存在するnullもnullとして読み取ります。
+     *
+     * @return T|null
+     */
+    final public function getOrNull(): mixed
+    {
+        return $this->isSome() ? $this->getOrThrow() : null;
+    }
+
+    /**
+     * Keeps a present option, or evaluates an alternative option only on absence.
+     * 存在する場合はこのOptionを返し、欠損の場合だけ代わりのOptionを評価します。
+     *
+     * @template U
+     * @param callable(): \Catenary\Option<U> $alternative
+     * @return \Catenary\Option<T|U>
+     */
+    final public function orElse(callable $alternative): Option
+    {
+        return $this->isSome() ? $this : $alternative();
+    }
+
+    /**
      * Maps a present value once; a null result remains present.
      * 存在する値を一度変換し、結果がnullでも存在する値として保持します。
      *
@@ -164,5 +205,17 @@ abstract readonly class Option
     final public function fold(callable $ifNone, callable $ifSome): mixed
     {
         return $this->isSome() ? $ifSome($this->getOrThrow()) : $ifNone();
+    }
+
+    /**
+     * Encodes a present value as itself and absence as null; Some(null) and None are not distinguished.
+     * 存在する値はその値、欠損はnullとしてJSONへ渡します。Some(null)とNoneは区別されません。
+     *
+     * @return T|null
+     */
+    #[\Override]
+    final public function jsonSerialize(): mixed
+    {
+        return $this->getOrNull();
     }
 }

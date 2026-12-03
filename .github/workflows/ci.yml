@@ -72,4 +72,5 @@ jobs:
           coverage: none
       - run: composer install --no-dev --no-interaction --prefer-dist
       - run: php examples/basic.php
+      - run: php examples/first-class-collection.php
       - run: php tools/check-distribution.php

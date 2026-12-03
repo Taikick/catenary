@@ -52,10 +52,57 @@ final class BoundaryTest extends TestCase
         $key = 'original';
         $vec = Vec::fromIterable([&$value]);
         $dict = Dict::fromPairs([[&$key, &$value]]);
+        $joined = Vec::of(0)->concat(items: [&$value]);
+        $zipped = Vec::of(0)->zip(other: [&$value]);
+        $flattened = Vec::of(0)->flatMap(mapper: function () use (&$value): array {
+            return [&$value];
+        });
         $value = 2;
         $key = 'changed';
         self::assertSame([1], $vec->toList());
         self::assertSame([['original', 1]], $dict->toPairs());
+        self::assertSame([0, 1], $joined->toList());
+        self::assertSame([[0, 1]], $zipped->toList());
+        self::assertSame([1], $flattened->toList());
+    }
+
+    /**
+     * Enforces the scalar types a callback declares instead of converting values to fit them.
+     * コールバックが宣言したスカラー型に合わせて値を変換せず、型を厳密に検査します。
+     *
+     * @return void
+     */
+    public function testCallbackParameterTypesAreEnforcedStrictly(): void
+    {
+        // GIVEN: Numeric strings and callbacks that declare an integer parameter / 数値文字列と、整数の引数を宣言した処理です。
+        $texts = Vec::of('5', '6');
+        $typed = static fn (int $number): int => $number + 1;
+        $accepts = static fn (int $number): bool => $number > 0;
+        $operations = [
+            'Vec::map' => static fn (): Vec => $texts->map(mapper: $typed),
+            'Vec::filter' => static fn (): Vec => $texts->filter(predicate: $accepts),
+            'Vec::fold' => static fn (): int => $texts->fold(
+                initial: 0,
+                reducer: static fn (int $sum, int $number): int => $sum + $number,
+            ),
+            'Vec::mkString' => static fn (): string => $texts->mkString(
+                formatter: static fn (int $number): string => (string) $number,
+            ),
+            'Vec::count' => static fn (): int => $texts->count(predicate: $accepts),
+            'Dict::mapValues' => static fn (): Dict => Dict::fromPairs(pairs: [['a', '5']])->mapValues(mapper: $typed),
+            'Dict::filter' => static fn (): Dict => Dict::fromPairs(pairs: [['a', '5']])->filter(predicate: $accepts),
+            'Stream::map' => static fn (): Vec => $texts->stream()->map(mapper: $typed)->toVec(),
+            'Option::map' => static fn (): Option => Option::some(value: '5')->map(mapper: $typed),
+        ];
+        foreach ($operations as $name => $operation) {
+            // WHEN / THEN: '5' is not turned into 5 behind the caller's back / '5'を黙って5へ変換しません。
+            try {
+                $operation();
+                self::fail($name . ' converted a string to satisfy an integer parameter.');
+            } catch (\TypeError) {
+                self::addToAssertionCount(1);
+            }
+        }
     }
 
     /**

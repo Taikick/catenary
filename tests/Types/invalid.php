@@ -63,4 +63,26 @@ function rejectedPrograms(): void
     $stream = Stream::fromFactory(static fn (): array => [1]);
     $stream->filter(static fn (int $n): string => (string) $n); // @expect-type-error
     echo (int) Vec::of(1)->at('first')->isSome(); // @expect-type-error
+    Vec::of(1)->count(predicate: static fn (string $value): bool => $value !== ''); // @expect-type-error
+    Vec::of(1)->count(predicate: static fn (int $value): int => $value); // @expect-type-error
+    Vec::of(1)->mkString(formatter: static fn (string $value): string => $value); // @expect-type-error
+    Vec::of(1)->mkString(formatter: static fn (int $value): int => $value); // @expect-type-error
+    Vec::of(1)->groupBy(keyOf: static fn (string $value): string => $value); // @expect-type-error
+    Vec::of(1)->groupBy(keyOf: static fn (int $value): float => $value / 2); // @expect-type-error
+    $wrongAccumulator = static fn (string $joined, string $value): string => $joined . $value;
+    Vec::of(1)->reduce(reducer: $wrongAccumulator); // @expect-type-error
+    Vec::of(1)->minBy(keyOf: static fn (string $value): int => strlen($value)); // @expect-type-error
+    Vec::of(1)->minBy(keyOf: static fn (int $value): bool => $value > 0); // @expect-type-error
+    Vec::of(1)->maxBy(keyOf: static fn (int $value): array => [$value]); // @expect-type-error
+    Vec::of(1)->sortedBy(keyOf: static fn (string $value): string => $value); // @expect-type-error
+    Vec::of(1)->sortedBy(keyOf: static fn (int $value): ?int => null); // @expect-type-error
+    Vec::of(1)->zip(other: 5); // @expect-type-error
+    Vec::of(1)->takeWhile(predicate: static fn (string $value): bool => $value !== ''); // @expect-type-error
+    Vec::of(1)->dropWhile(predicate: static fn (int $value): int => $value); // @expect-type-error
+    Option::some(value: 1)->orElse(alternative: static fn (): int => 2); // @expect-type-error
+    Dict::fromArray(array: 'text'); // @expect-type-error
+    $stream->find(predicate: static fn (string $value): bool => $value !== ''); // @expect-type-error
+    $stream->takeWhile(predicate: static fn (int $n): int => $n); // @expect-type-error
+    $stream->dropWhile(predicate: static fn (string $value): bool => $value !== ''); // @expect-type-error
+    $stream->chunk(size: 'two'); // @expect-type-error
 }

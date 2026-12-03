@@ -12,10 +12,21 @@ Public classes live in `Catenary`. `Internal` is not a supported extension API.
 - Immutability is shallow. Objects, resources and references inside element values are not recursively copied or frozen.
   不変性は浅いものです。要素内のオブジェクト・資源・参照を再帰的に複製または凍結しません。
   `Vec::fromIterable`と`Dict::fromPairs`は入力配列の第一階層の参照を値から切り離します。
+  Other operations that collect values, such as `concat`, `flatMap`, `zip` and `Dict::fromArray`, detach them in the same way. They copy each value because `iterator_to_array`, `array_merge` and array unpacking would carry references along.
+  `concat`・`flatMap`・`zip`・`Dict::fromArray`など、値を収集する他の操作も同じように切り離します。`iterator_to_array`・`array_merge`・配列の展開は参照を引き継ぐため、値を一つずつ複製します。
 - Callbacks accept values, not implicit indexes, unless explicitly documented. Dict mappers and predicates receive `(value, key)`; Dict reducers receive `(accumulator, value, key)`. Any PHP callable is accepted. Callbacks may have side effects or throw; exceptions propagate unchanged.
   明記された例外を除き、コールバックには値だけを渡します。Dictの変換・判定には値・キー、集約には累積値・値・キーの順で渡します。PHPのcallableを受け入れ、副作用を禁止せず、例外はそのまま伝播します。
+- Callbacks are called directly from this package's `strict_types=1` code. A scalar type that a callback declares for a parameter is therefore enforced strictly: a value of another type raises `TypeError` instead of being converted. For that reason operations that take callbacks do not delegate to PHP's array functions such as `array_map`, which would call the same callback in coercive mode.
+  コールバックは、このパッケージの`strict_types=1`のコードから直接呼び出します。そのため、コールバックが引数に宣言したスカラー型は厳密に検査され、別の型の値は変換されず`TypeError`になります。同じコールバックを型変換を行うモードで呼ぶことになるため、コールバックを受け取る操作は`array_map`などのPHPの配列関数へ処理を委ねません。
 - Generic PHPDoc types are part of the public contract. Static analysis checks callback/element types. Native PHP checks native parameter types; heterogeneous container contents are not recursively runtime-validated.
   ジェネリクスのPHPDocも公開契約です。コールバックや要素の型は静的解析で確認します。実行時はPHPのネイティブ引数型の検査を行い、格納内容の型を再帰的に検査しません。
+- Unreleased on `main`: where a wrong shape or type would otherwise be converted or dropped silently, the operation checks it at runtime instead. This covers dictionary pairs and their keys, ordering keys, deduplication keys and summed values. Element types in general remain unchecked.
+  未リリース（`main`）：誤った形や型が黙って変換・欠落する箇所では、操作が実行時に検査します。対象は辞書の組とそのキー、並べ替え用のキー、重複判定用のキー、合計する値です。要素の型全般は従来どおり検査しません。
+- Unreleased on `main`: a callback may take its arguments by reference. Reassigning such an argument changes only the callback's own variable: `Vec`, `Dict` and `Stream` keep, return and yield the values they were given. `v0.3.0` guaranteed this for `Dict` only. Objects reached through an argument are still shared, as shallow immutability implies.
+  未リリース（`main`）：コールバックは引数を参照で受け取れます。その引数へ再代入しても、変わるのはコールバック自身の変数だけです。`Vec`・`Dict`・`Stream`は受け取った値を保持し、返し、出力します。`v0.3.0`でこれを保証していたのは`Dict`だけでした。引数から辿れるオブジェクトは、浅い不変性のとおり共有されたままです。
+
+Sections and rows marked "Unreleased" describe `main` after `v0.3.0`; the latest tag does not contain them.
+「未リリース」と記した節・行は`v0.3.0`より後の`main`の内容で、最新タグには含まれません。
 
 ## Option：値の存在と欠損
 
@@ -30,17 +41,24 @@ Public classes live in `Catenary`. `Internal` is not a supported extension API.
 | `isSome()`, `isNone()` | Presence queries / 存在・欠損の判定 |
 | `getOrThrow(exception?)` | Value or lazily constructed exception; default `UnderflowException` / 値または必要時に生成する例外 |
 | `getOrElse(fallback)` | Value or lazy fallback / 値または遅延代替処理 |
+| `getOrDefault(default)` | Unreleased. Value, or the given default only on absence; a callable default is not invoked / 未リリース。値、または欠損時だけ既定値。callableの既定値も呼ばない |
+| `getOrNull()` | Unreleased. Value, or null on absence; a present null also reads as null / 未リリース。値、または欠損時のnull。存在するnullもnullとして読む |
+| `orElse(alternative)` | Unreleased. This option when present, else the lazily evaluated alternative option / 未リリース。存在すれば自身、欠損時だけ代わりのOptionを評価 |
 | `map(mapper)` | Maps Some, preserves resulting null / 存在する値を変換し結果のnullを保持 |
 | `mapNullable(mapper)` | Maps Some, null result becomes None / null結果を欠損へ変換 |
 | `flatMap(mapper)` | Mapper returns `Option<U>` / Optionを返す変換 |
 | `filter(predicate)` | Keeps matching Some / 条件に合う値を保持 |
 | `fold(ifNone, ifSome)` | Exactly one branch executes / 対応する一方の分岐を実行 |
+| `jsonSerialize()` | Unreleased. The value, or null on absence / 未リリース。値、または欠損時のnull |
 
 `fromNullable(null)`と、返値型が`null`だけの`mapNullable`は、PHPStan・Psalmのどちらでも`Option<never>`と推論します。その後の`getOrElse`は代替処理の型を保持し、存在しない値の`mixed`や`null`を戻り型へ混ぜません。nullableな入力ではnullを除いた型を保持し、明示的な`some(null)`は従来どおり`Option<null>`です。
 Both analyzers infer `Option<never>` for null-only nullable conversions, so `getOrElse` retains the fallback's result type. Nullable unions exclude null from the present type; explicit `some(null)` remains `Option<null>`.
 
 Each operation performs constant container work plus at most one callback.
 コンテナ自体の処理は定数時間で、コールバックは高々一回実行します。
+
+`getOrDefault` returns T|D for a default of type D and `getOrNull` returns T|null. `orElse` accepts `callable(): Option<U>` and returns `Option<T|U>`; a present option, including `Some(null)`, is returned as the same instance without invoking the callback. `getOrNull` and JSON encoding cannot tell `Some(null)` from `None`; use `fold` or `isSome` where that difference matters.
+`getOrDefault`は既定値の型Dに対してT|D、`getOrNull`はT|nullを返します。`orElse`は`callable(): Option<U>`を受け取り`Option<T|U>`を返します。`Some(null)`を含め存在する場合は、コールバックを呼ばず同じインスタンスを返します。`getOrNull`とJSON出力は`Some(null)`と`None`を区別できません。区別が必要な箇所では`fold`または`isSome`を使います。
 
 ## Vec：順序付きリスト
 
@@ -52,6 +70,8 @@ Each operation performs constant container work plus at most one callback.
 | `fromIterable(items)` | 既存Vecは同一インスタンスを再利用。他は一回の即時走査 / Reuse a Vec; collect any other iterable once | VecはO(1)、他はO(n) |
 | `toList()` | Copy-on-write PHP list / コピーオンライトのPHPリスト | O(1) until mutation / 変更までO(1) |
 | `count()`, `isEmpty()`, `at(index)`, `first()`, `last()` | nullを保持し空・範囲外・負の添字は欠損 / Index queries preserve null; absent positions are None | O(1) |
+| `count(predicate)` | 未リリース。全件を一回判定して一致件数を返す / Unreleased. Count matches after testing every value once | O(n) + callbacks |
+| `contains(value)` | 未リリース。`===`で比較し型を変換しない / Unreleased. Strict identity, no type conversion | 最悪O(n) |
 | `find(predicate)` | 最初の一致をOptionで返す。一致なし・空はNone、nullの一致はSome(null) / First matching Option | 最悪O(n)＋述語、最初の一致で終了 |
 | `any(predicate)` | 最初の一致でtrue。空は述語を呼ばずfalse / First match wins; false on empty | 最悪O(n)＋述語、最初の一致で終了 |
 | `every(predicate)` | 最初の不一致でfalse。空は述語を呼ばずtrue / First rejection stops; true on empty | 最悪O(n)＋述語、最初の不一致で終了 |
@@ -59,18 +79,38 @@ Each operation performs constant container work plus at most one callback.
 | `map`, `filter`, `filterMap` | Eager transformations; filterMap unwraps only Some / 即時変換・存在する結果のみ抽出 | O(n) + callbacks |
 | `flatMap` | One-level flatten; inner keys discarded / 一段平坦化して内側キーを捨てる | O(n + m) |
 | `fold(initial, reducer)` | Left fold; initial returned unchanged on empty / 左畳み込み・空なら初期値 | O(n) + callbacks |
+| `reduce(reducer)` | 未リリース。初期値なしの左畳み込み。空はNone、一件は集約処理を呼ばない / Unreleased. Left fold from the first value; None on empty, no call for one value | O(n) + callbacks |
+| `sum()` | 未リリース。int・floatだけを加算し空なら整数0 / Unreleased. Strict int/float addition; empty is int 0 | O(n) |
+| `mkString(formatter, separator, prefix, suffix)` | 未リリース。明示的に文字列化し、空なら接頭辞と接尾辞だけ / Unreleased. Explicit `(value): string` formatting; empty is prefix + suffix | O(n + L) + callbacks |
 | `append(value)`, `concat(items)` | New list, widening element type / 要素型を拡張した新規リスト | O(n), O(n + m) |
 | `take(count)`, `drop(count)` | Non-negative count required / 非負個数が必要 | O(result size) |
+| `takeWhile(predicate)`, `dropWhile(predicate)` | 未リリース。先頭の合致範囲を残す・読み飛ばす。最初の不一致より後は判定しない / Unreleased. Keep or skip the leading accepted run; nothing after the first rejection is tested | O(n) + callbacks |
+| `reversed()` | 未リリース。逆順のコピー / Unreleased. Copy in opposite order | O(n) |
+| `zip(other)` | 未リリース。位置ごとの組。短い方で終了し相手をそれ以上読まない / Unreleased. Positional pairs up to the shorter length, without reading the other iterable further | O(min(n, m)) |
 | `chunk(size)` | Positive size; trailing remainder retained / 正のサイズ・末尾の余りを保持 | O(n) |
 | `partition(predicate)` | `[accepted, rejected]`; one predicate call per value / 合致・非合致の順で返し各値を一回判定 | O(n) + callbacks |
 | `uniqueBy(keyOf)` | Strict int/string keys; keep first occurrence / 型を区別し最初の出現を保持 | Expected O(n) / 期待O(n) |
+| `unique()` | 未リリース。整数・文字列の値そのものをキーにした`uniqueBy`。他の型は`TypeError` / Unreleased. `uniqueBy` keyed by the int/string value itself; other types throw `TypeError` | Expected O(n) / 期待O(n) |
+| `groupBy(keyOf)` | 未リリース。`Dict<G, Vec<T>>`。グループは初出順、各グループ内は元の順序 / Unreleased. `Dict<G, Vec<T>>`; first-seen group order, original member order | Expected O(n) + callbacks / 期待O(n) |
 | `keyBy(keyOf)` | `Dict<K,T>`; duplicate keys throw / 重複キーは例外 | Expected O(n) / 期待O(n) |
 | `sorted(compare)` | Stable sorted copy / 安定ソートしたコピー | O(n log n) + comparisons |
+| `sortedBy(keyOf)` | 未リリース。キーを各値につき一回計算する安定ソート / Unreleased. Stable sort by keys computed once per value | O(n log n) + n callbacks |
+| `minBy(keyOf)`, `maxBy(keyOf)` | 未リリース。最小・最大のキーを持つ最初の値。空はNone / Unreleased. First value with the smallest or largest key; None on empty | O(n) + n callbacks |
+| `jsonSerialize()` | 未リリース。PHPリストを返しJSON配列になる / Unreleased. The PHP list, encoded as a JSON array | O(1) until mutation / 変更までO(1) |
 | `stream()` | Lazy view over this snapshot / このスナップショットの遅延走査 | O(1) creation / 生成 |
 
 検索・判定の述語型は`callable(T): bool`です。各要素を高々一回評価し、判定後の中間コレクションを作りません。述語が投げた例外は同じ例外のまま伝播します。副作用がある述語では、全件評価する`filter`と短絡する`find`の評価回数が異なる点に注意してください。
 
 `Vec::fromIterable($existingVec)`は`===`でも同じVecを返します。オブジェクトの複製や要素の凍結を要求する操作ではありません。他のiterableを一度だけ収集する挙動と、配列の第一階層の参照切離しは変わりません。
+
+Unreleased ordering keys: `sortedBy`, `minBy` and `maxBy` accept `callable(T): (int|float|string)` and call it exactly once per value, in order. Number keys compare numerically, as PHP compares int and float. String keys compare bytewise, like `strcmp`, without numeric interpretation: `'10'` precedes `'9'`, and `'1e3'` differs from `'1000'`. The keys of one call must be all numbers or all strings; a mix, or a key of any other type, throws `TypeError`. A `NAN` key throws `InvalidArgumentException`, because it has no position in an order. PHP compares an integer with a float as floats, so integers beyond ±2^53 can compare equal to the same float while differing from each other; when such integers are mixed with float keys the resulting order is unspecified, and `sortedBy` may disagree with `minBy` and `maxBy`. Use keys of one numeric type for magnitudes that large. `sortedBy` keeps values with equal keys in their original order and uses O(n) temporary keys. `minBy` and `maxBy` scan once with O(1) extra state and return the first of several equal extremes. Use `sorted(compare)` for any other ordering, such as dates or locale-aware text.
+未リリースの並べ替え用キー：`sortedBy`・`minBy`・`maxBy`は`callable(T): (int|float|string)`を受け取り、各値につきちょうど一回、順番に呼びます。数値キーはPHPのint・floatの比較どおり数値として比較します。文字列キーは数値として解釈せず、`strcmp`と同じバイト列で比較します。そのため`'10'`は`'9'`より前になり、`'1e3'`と`'1000'`は別のキーです。一回の呼出しのキーは、全て数値か全て文字列でなければなりません。混在やそれ以外の型は`TypeError`です。`NAN`は順序の中に位置を持たないため`InvalidArgumentException`です。PHPは整数と浮動小数点数を浮動小数点数として比較するため、±2^53を超える整数は、互いに異なっていても同じ浮動小数点数と等しいと判定されることがあります。そのような整数と浮動小数点数のキーが混在する場合、結果の順序は規定しません。`sortedBy`と`minBy`・`maxBy`の結果が食い違う場合もあります。その大きさの値には、一種類の数値型のキーを使ってください。`sortedBy`はキーの等しい値を元の順序のまま保ち、O(n)の一時的なキーを使います。`minBy`・`maxBy`は追加状態O(1)の一回の走査で、同じ極値が複数あれば最初の値を返します。日付やロケールを考慮した文字列など、それ以外の順序には`sorted(compare)`を使います。
+
+Unreleased aggregation: `reduce` accepts `callable(T|U, T): U` and returns `Option<T|U>`; the accumulator starts as the first value, so a single value is returned without a call and an empty list yields None rather than null. `sum` follows the same rules as `Dict::sum`: only int and float, integer zero on empty, `TypeError` for anything else, result type `int|float`. `contains` uses `===`, so integer `1` does not match string `'1'` or float `1.0`, and objects match only the same instance. `zip` accepts any iterable, discards its keys, reads exactly min(n, m) of its values, and does not open it at all when this list is empty.
+未リリースの集計：`reduce`は`callable(T|U, T): U`を受け取り`Option<T|U>`を返します。累積値は先頭の値から始まるため、値が一つなら呼出しなしでその値を返し、空リストはnullではなくNoneになります。`sum`は`Dict::sum`と同じ規則です。int・floatだけを加算し、空なら整数0、それ以外は`TypeError`、戻り型は`int|float`です。`contains`は`===`で比較するため、整数`1`は文字列`'1'`や浮動小数点数`1.0`と一致せず、オブジェクトは同じインスタンスだけが一致します。`zip`は任意のiterableを受け取ってそのキーを捨て、ちょうどmin(n, m)個の値を読みます。このリストが空なら相手を開きません。
+
+Unreleased reading of other lists: `flatMap`, `concat` and `zip` read another `Vec` from its list directly; the result is the same as for any iterable of the same values. `flatMap` throws `TypeError` when the mapper returns a value that is not iterable, where `v0.3.0` raised a PHP warning and skipped it. Iterating a `Vec` with `foreach` hands each value over through an iterator; for loops over many values iterate the array from `toList()`, which is returned without copying.
+未リリースの他のリストの読取り：`flatMap`・`concat`・`zip`は、別の`Vec`をそのリストから直接読みます。結果は、同じ値を持つ他のiterableの場合と同じです。変換処理がiterableでない値を返した場合、`flatMap`は`TypeError`を送出します。`v0.3.0`ではPHPの警告だけで、その結果を読み飛ばしていました。`Vec`を`foreach`で走査すると、値を一つずつイテレータ経由で受け取ります。件数の多いループでは、複製なしで返る`toList()`の配列を走査してください。
 
 Negative take/drop counts and non-positive chunk sizes throw `InvalidArgumentException` immediately. `uniqueBy` accepts only int/string keys, including negative integers, numeric strings, empty strings and strings containing null bytes. It does not define object equality or float hashing.
 take/dropの負数、chunkの0以下は即座に`InvalidArgumentException`になります。重複判定のキーは整数・文字列のみで、負の整数・数値文字列・空文字・nullバイトを含む文字列も扱います。オブジェクトの等価性や浮動小数点数のハッシュは定義しません。
@@ -86,12 +126,13 @@ take/dropの負数、chunkの0以下は即座に`InvalidArgumentException`にな
 | API | Behavior / 動作 | Time / 時間 |
 | --- | --- | --- |
 | `empty()`, `fromPairs(pairs)` | Empty or insertion-ordered creation / 空または挿入順の構築 | O(1), expected O(n) |
+| `fromArray(array)` | Unreleased. One pass over a native array, keeping its integer and string keys as PHP stores them / 未リリース。ネイティブ配列を一回走査し、PHPが保持する整数・文字列キーをそのまま使う | Expected O(n) / 期待O(n) |
 | `has(key)`, `get(key)` | Strict key lookup; present null stays Some / キーの型を区別しnullも存在として保持 | Expected O(1) |
 | `count()`, `count(null)`, `isEmpty()` | Size queries; PHP `count($dict)` unchanged / 件数の判定、PHPのcountも従来どおり | O(1) |
 | `count(predicate)` | Count matches after testing every entry once / 全件を一回判定して一致件数を返す | O(n) + callbacks |
 | `getOrDefault(key, default)` | Missing-only value fallback; null and callable values preserved / 欠損時だけ既定値を返し、null・callableを値として保持 | Expected O(1) |
 | `with(key, value)` | Explicit replacement or insertion; preserves old position / 明示的な置換または追加・既存位置を保持 | O(n) copying |
-| `without(key)` | Remove key; missing is harmless / キーを除去・未登録でも正常終了 | O(n) copying |
+| `without(key)` | Remove key; missing is harmless. Unreleased: a missing key returns the same instance / キーを除去・未登録でも正常終了。未リリース：未登録なら同じインスタンスを返す | O(n) copying; unreleased: expected O(1) when missing / 未リリース：未登録なら期待O(1) |
 | `mapValues(mapper)` | Mapper receives `(value, key)` / 値・キーの順で変換 | O(n) + callbacks |
 | `groupBy(keyOf)` | `Dict<G, Dict<K, V>>`; strict group keys and original inner keys / グループ・元キーとも型を区別し内側も辞書にする | Expected O(n) + callbacks / 期待O(n) |
 | `partition(predicate)` | `[accepted, rejected]` dictionaries; original keys/order / 元キーと順序を保持して合致・非合致の辞書へ分割 | O(n) + callbacks |
@@ -106,7 +147,14 @@ take/dropの負数、chunkの0以下は即座に`InvalidArgumentException`にな
 | `merge(other)` | Right-hand values replace matching typed keys at their original positions; new keys append / 同じ型のキーは右側の値で既存位置を置換し、新しいキーは末尾へ追加 | Expected O(n + m) / 期待O(n + m) |
 | `keys()`, `values()` | Ordered Vec views / 順序付きVecを返す | O(n) |
 | `toPairs()`, `getIterator()` | `[key, value]` pairs; lossless key types / 型を損なわないキーと値の組 | O(n) |
-| `toArray()` | Native array only if every key retains its type; coercion throws / 全キーの型を保持できる場合だけPHP配列へ変換 | Expected O(n) / 期待O(n) |
+| `toArray()` | Native array only if every key retains its type; coercion throws / 全キーの型を保持できる場合だけPHP配列へ変換 | Expected O(n); unreleased: O(1) until mutation unless a key needed escaping / 期待O(n)。未リリース：退避したキーがなければ変更までO(1) |
+| `jsonSerialize()` | Unreleased. JSON object in insertion order; colliding or NUL-prefixed keys throw / 未リリース。挿入順のJSONオブジェクト。衝突するキーとNULで始まるキーは例外 | O(n) |
+
+Unreleased representation: a dictionary keeps its values in one native array under their own keys. Only a string key that PHP would turn into an integer key, such as `'1'`, and a string key starting with a NUL byte are stored under an escaped key; a second array maps each escaped key to its original. Unlike `v0.3.0`, which kept a `[key, value]` array per entry, it retains no per-entry array. Integer keys are looked up directly. So are string keys, unless the dictionary also holds an integer or escaped key and the string could be read as a number: it starts with a digit other than a leading zero, a minus sign or a byte below them. In exchange, `toPairs()`, `getIterator()` and `find` build a pair when called: `toPairs()` allocates n pairs on every call instead of sharing stored ones. Dictionaries with equal entries in equal order hold equal internal state, whatever operations produced them.
+未リリースの内部表現：辞書は値を一つのネイティブ配列に、そのキー自身で保持します。`'1'`のようにPHPが整数キーへ変える文字列キーと、NULバイトで始まる文字列キーだけを退避したキーで格納し、退避したキーと元のキーの対応をもう一つの配列に持ちます。項目ごとに`[キー, 値]`の配列を持っていた`v0.3.0`と違い、項目ごとの配列を保持しません。整数キーはそのまま検索します。文字列キーもそのまま検索しますが、辞書が整数キーまたは退避したキーも持ち、かつその文字列が数値として読まれ得る場合は別です。先頭ゼロ以外の数字・負号・それより前に並ぶバイトで始まる文字列が該当します。その代わり、`toPairs()`・`getIterator()`・`find`は呼出し時に組を生成します。`toPairs()`は保持している組を共有せず、呼出しのたびにn個の組を確保します。同じ項目を同じ順序で持つ辞書は、どの操作で作られても内部状態が等しくなります。
+
+Unreleased pair checks: `fromPairs` and `flatMap` verify every entry at runtime. An array that is not exactly two elements at offsets 0 and 1 throws `InvalidArgumentException`. An entry that is not an array, a key that is neither an integer nor a string, and a `flatMap` mapper result that is not iterable throw `TypeError`; a float key is not truncated and a bool or null key is not converted. In `v0.3.0` a missing element raised only a PHP warning and stored null, extra elements were ignored, and a mapper result that was not iterable raised only a warning. `fromArray` needs no such checks: it copies each key and value once and detaches first-level references like the other constructors. PHP turns a numeric string key into an integer key when an array is written, so `['1' => 'a']` arrives with the integer key 1. The few arrays in which PHP itself keeps a numeric string key, such as the result of `get_defined_vars()`, keep that key as a string, distinct from the integer.
+未リリースの組の検査：`fromPairs`と`flatMap`は全ての項目を実行時に検査します。位置0と1のちょうど二要素でない配列は`InvalidArgumentException`です。配列でない項目、整数でも文字列でもないキー、iterableでない`flatMap`の変換結果は`TypeError`です。浮動小数点数のキーを切り捨てず、bool・nullのキーも変換しません。`v0.3.0`では、要素の不足はPHPの警告だけでnullを格納し、余分な要素は無視し、iterableでない変換結果も警告だけでした。`fromArray`にこの検査は不要です。各キーと値を一回複製し、他の構築処理と同じく第一階層の参照を切り離します。PHPは配列への書込み時に数値文字列キーを整数キーへ変えるため、`['1' => 'a']`は整数キー1として届きます。`get_defined_vars()`の結果など、PHP自身が数値文字列キーを保持しているまれな配列では、そのキーを整数とは別の文字列キーとして保持します。
 
 Duplicates are rejected during bulk construction, even if the previous value is null. Removing and reinserting a key moves it to the end. Hash complexity assumes ordinary PHP hash-table behavior and bounded key length; hashing long strings also costs their length.
 一括構築での重複は先行値がnullでも拒否します。除去後に再挿入したキーは末尾に移動します。ハッシュの計算量は通常のPHPハッシュテーブルと有界なキー長を前提とし、長い文字列のハッシュには文字列長に応じたコストがかかります。
@@ -143,6 +191,14 @@ Dictの述語は`callable(V, K): bool`で、挿入順に訪問した各登録を
 `getOrDefault(key, default)` returns V|D for a default of type D. It looks up the exact typed key and returns a present value unchanged, including null. Only absence returns the supplied default, with no invocation when that default is callable. The default expression is evaluated by PHP before the method call, just like any argument; use `get(key)->getOrElse(fallback)` for lazy creation. The lookup uses O(1) extra container state and does not allocate an Option.
 `getOrDefault(key, default)`は既定値Dに対してV|Dを返します。キーを型も含めて照合し、存在すればnullを含め元の値をそのまま返します。欠損時だけ指定した既定値を返し、callableでも実行しません。既定値の式自体は他の引数と同じく呼出し前にPHPが評価するため、遅延生成には`get(key)->getOrElse(fallback)`を使います。検索時の追加状態はO(1)でOptionを生成しません。
 
+### JSONへの出力 / JSON encoding
+
+Unreleased. `Vec`, `Dict` and `Option` implement `JsonSerializable`; in `v0.3.0` `json_encode` produced `{}` for all three. A `Vec` encodes as a JSON array, including `[]` when empty. A `Dict` encodes as a JSON object in insertion order, including `{}` when empty and an object rather than an array when its keys are 0, 1, 2. An `Option` encodes a present value as itself and absence as null. Nested containers follow the same rules.
+未リリース。`Vec`・`Dict`・`Option`は`JsonSerializable`を実装します。`v0.3.0`では三つとも`json_encode`の結果が`{}`でした。`Vec`は空の場合の`[]`も含めJSON配列になります。`Dict`は挿入順のJSONオブジェクトになり、空なら`{}`、キーが0・1・2でも配列ではなくオブジェクトです。`Option`は存在する値をその値として、欠損をnullとして出力します。入れ子のコンテナも同じ規則に従います。
+
+JSON object keys are strings, so `Dict::jsonSerialize()` throws `InvalidArgumentException` when an integer key and a string key have the same digits, and when a string key starts with a NUL byte, which PHP cannot emit as an object member. No entry is dropped silently and the dictionary is unchanged. An integer key on its own becomes the string of its digits, as JSON requires. `Some(null)` and `None` both encode as null. `Stream` does not implement `JsonSerializable`; materialize it with `toVec()` first.
+JSONオブジェクトのキーは文字列です。そのため`Dict::jsonSerialize()`は、同じ数字の整数キーと文字列キーがある場合と、PHPがオブジェクトのメンバーとして出力できないNULバイトで始まる文字列キーがある場合に`InvalidArgumentException`を送出します。項目を黙って捨てることはなく、辞書も変更しません。整数キー単独の場合は、JSONの仕様どおりその数字の文字列になります。`Some(null)`と`None`はどちらもnullになります。`Stream`は`JsonSerializable`を実装しません。`toVec()`で実体化してから出力します。
+
 ## Stream：必要な分だけ遅延評価
 
 | API | Behavior / 動作 |
@@ -152,10 +208,17 @@ Dictの述語は`callable(V, K): bool`で、挿入順に訪問した各登録を
 | `map`, `filter`, `filterMap`, `flatMap` | Lazy equivalents of Vec operations / Vecの対応操作の遅延版 |
 | `take(count)` | No read beyond requested output; zero does not open source / 上限より先を読まずゼロなら入力を開かない |
 | `drop(count)` | Skips input values lazily / 値を遅延して読み飛ばす |
+| `takeWhile(predicate)` | Unreleased. Yields while accepted; reads one rejected value and nothing after it / 未リリース。合致する間だけ返し、不一致の値を一つ読んでそれ以降を読まない |
+| `dropWhile(predicate)` | Unreleased. Skips the leading accepted values, then yields the rest untested / 未リリース。先頭の合致する値を読み飛ばし、残りは判定せず返す |
+| `chunk(size)` | Unreleased. Lazy `Stream<Vec<T>>`; each chunk is yielded as soon as it is full, the remainder last / 未リリース。遅延する`Stream<Vec<T>>`。満たされた時点で返し、余りは最後に返す |
 | `first()`, `isEmpty()` | At most one output value; no materialization / 高々一出力を確認・実体化しない |
+| `find(predicate)` | Unreleased. First accepted output as an Option, including null; reads nothing after it / 未リリース。nullを含め最初に合致した出力をOptionで返し、それ以降を読まない |
 | `any(predicate)`, `every(predicate)` | Short-circuit; empty yields false/true respectively / 短絡評価・空ならfalse/true |
 | `fold(initial, reducer)` | Consumes finite output / 有限の出力を走査し切る |
 | `toVec()` | Explicit materialization and reusable snapshot / 明示的に実体化して再利用可能にする |
+
+Unreleased: `chunk` throws `InvalidArgumentException` for a non-positive size immediately, before the source is opened, and reads exactly `size` values per full chunk without reading ahead. `takeWhile` must read the first rejected value to learn that it is rejected; that value is tested once and never yielded. Each traversal of a `dropWhile` stream starts testing from the beginning again. Stages read their upstream factory directly, so a traversal runs one generator per stage where `v0.3.0` ran two; evaluation order, laziness and resource release are unchanged. `toVec()` returns the same `Vec` instance when the factory itself returns a `Vec`. `flatMap` delegates traversal to each mapped iterable; its inner keys never surface, because every stage ignores keys and `getIterator()` numbers the output anew. A mapper result that is not iterable throws an `Error` during traversal, where `v0.3.0` raised a PHP warning and skipped it.
+未リリース：`chunk`は正でないサイズに対し、入力を開く前に即座に`InvalidArgumentException`を送出します。満たされたチャンクごとにちょうど`size`個の値を読み、先読みしません。`takeWhile`は不一致であることを知るために最初の不一致の値を読む必要があります。その値は一回だけ判定し、出力しません。`dropWhile`のストリームは、走査のたびに最初から判定し直します。各段は上流の生成処理を直接読むため、一回の走査で動くジェネレータは段ごとに一つです（`v0.3.0`では二つ）。評価順・遅延性・資源の解放は変わりません。生成処理が`Vec`そのものを返す場合、`toVec()`は同じ`Vec`インスタンスを返します。`flatMap`は変換結果の各iterableへ走査を委譲します。各段はキーを使わず、`getIterator()`が出力に番号を振り直すため、内側のキーが外へ現れることはありません。変換処理がiterableでない値を返した場合は、走査時に`Error`を送出します。`v0.3.0`ではPHPの警告だけで、その結果を読み飛ばしていました。
 
 Pipeline construction is O(1) per stage. Streaming stages retain O(1) container state per stage, excluding the source, callbacks and values they allocate. Total retained state is proportional to pipeline depth. `toVec` retains O(n) output. Traversal cost includes all upstream work needed to produce the requested output. Side effects, source exceptions and callback exceptions propagate during traversal. Factories must return fresh iterables; no single-use generator adapter is exposed in this API.
 構築は段ごとにO(1)です。各段が保持するコンテナ状態はO(1)ですが、入力・コールバックやそれらの確保領域は含みません。全体の保持状態は段数に比例します。`toVec`はO(n)の出力を保持します。走査の時間には要求出力を作るために必要な上流の処理も含まれます。副作用・入力例外・コールバック例外は走査中に生じます。生成処理は毎回新しいiterableを返す契約で、一回限りのジェネレータ用アダプタは公開していません。

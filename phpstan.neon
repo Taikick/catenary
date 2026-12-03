@@ -4,5 +4,6 @@ parameters:
         - src
         - tests/Types/phpstan.php
         - tests/Types/covariance.php
+        - examples/Ordering
     tmpDir: .phpstan-cache
     treatPhpDocTypesAsCertain: true

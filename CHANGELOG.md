@@ -2,6 +2,64 @@
 
 ## Unreleased
 
+Changes on `main` after `v0.3.0`; no tag contains them yet. The PHP 8.3 runtime minimum is unchanged.
+`v0.3.0`より後の`main`の変更で、まだどのタグにも含まれていません。実行時の最低PHP 8.3は変更しません。
+
+### Changed behavior / 動作の変更
+
+- `Dict::fromPairs` and `Dict::flatMap` now check every entry at runtime. An array that is not a two-element `[key, value]` pair throws `InvalidArgumentException`; an entry that is not an array, a key that is neither an integer nor a string, and a `flatMap` mapper result that is not iterable throw `TypeError`. Previously a missing element raised only a PHP warning and stored null, extra elements were ignored, and a mapper result that was not iterable raised only a warning.
+  `Dict::fromPairs`と`Dict::flatMap`が各項目を実行時に検査するようになりました。二要素の`[キー, 値]`でない配列は`InvalidArgumentException`です。配列でない項目、整数でも文字列でもないキー、iterableでない`flatMap`の変換結果は`TypeError`です。以前は、要素の不足はPHPの警告だけでnullを格納し、余分な要素は無視し、iterableでない変換結果も警告だけでした。
+- `Vec::flatMap` now throws `TypeError`, and `Stream::flatMap` throws an `Error` during traversal, when the mapper returns a value that is not iterable. Both raised only a PHP warning and skipped that result before.
+  変換処理がiterableでない値を返した場合、`Vec::flatMap`は`TypeError`を、`Stream::flatMap`は走査時に`Error`を送出するようになりました。以前はどちらもPHPの警告だけで、その結果を読み飛ばしていました。
+- `Vec` and `Stream` now keep and yield the original value when a callback takes its argument by reference and reassigns it, as `Dict` already did. This affects `filter`, `find`, `partition`, `uniqueBy` and `keyBy` on `Vec` and `filter` on `Stream`; the new operations behave the same way.
+  コールバックが引数を参照で受け取って再代入した場合も、`Vec`と`Stream`が元の値を保持・出力するようになりました。`Dict`は以前からこの動作です。対象は`Vec`の`filter`・`find`・`partition`・`uniqueBy`・`keyBy`と`Stream`の`filter`で、新しい操作も同じ動作です。
+- `json_encode` on `Vec`, `Dict` and `Option` now produces a JSON array, a JSON object and the value or null. It produced `{}` before. A `Dict` whose keys would collide or cannot be object members throws `InvalidArgumentException`.
+  `Vec`・`Dict`・`Option`の`json_encode`が、それぞれJSON配列・JSONオブジェクト・値またはnullを出力するようになりました。以前は`{}`でした。キーが衝突する、またはオブジェクトのメンバーにできない`Dict`は`InvalidArgumentException`です。
+- `Dict` stores values in one native array under their own keys instead of one `[key, value]` array per entry. `toPairs()`, iteration and `find` therefore build a pair when called; `toPairs()` no longer shares stored pairs. A `Dict` serialized by `v0.3.0` or earlier can no longer be unserialized and fails with an `Error`; serialized objects were never a supported storage format.
+  `Dict`が、項目ごとの`[キー, 値]`配列ではなく、一つのネイティブ配列にキー自身で値を保持するようになりました。そのため`toPairs()`・走査・`find`は呼出し時に組を生成し、`toPairs()`は保持している組を共有しません。`v0.3.0`以前で`serialize()`した`Dict`は復元できず`Error`になります。シリアライズ結果は従来から保存形式として保証していません。
+- `Dict::without` returns the same instance when the key is absent, and `Stream::toVec` returns the same `Vec` when the factory itself returns one. Contents are unchanged; only `===` can observe it.
+  `Dict::without`はキーが未登録なら同じインスタンスを返し、`Stream::toVec`は生成処理が`Vec`そのものを返す場合に同じ`Vec`を返します。内容は変わらず、`===`でだけ観測できます。
+- `Vec::uniqueBy` reports a key that is neither an integer nor a string with its own `TypeError` message; the exception type is unchanged.
+  `Vec::uniqueBy`は、整数でも文字列でもないキーを専用のメッセージの`TypeError`で報告します。例外の型は変わりません。
+
+### Added / 追加
+
+- `Vec`: `count` with an optional predicate, `contains`, `sum`, `mkString`, `reduce`, `groupBy` returning `Dict<G, Vec<T>>`, `sortedBy`, `minBy`, `maxBy`, `reversed`, `zip`, `takeWhile`, `dropWhile` and `unique`. Ordering keys are computed once per value; numbers compare numerically, strings bytewise, and mixed, unsupported or `NAN` keys are rejected.
+  `Vec`：任意の述語を取る`count`、`contains`、`sum`、`mkString`、`reduce`、`Dict<G, Vec<T>>`を返す`groupBy`、`sortedBy`、`minBy`、`maxBy`、`reversed`、`zip`、`takeWhile`、`dropWhile`、`unique`。並べ替え用のキーは各値につき一回だけ計算します。数値は数値として、文字列はバイト列として比較し、混在・非対応の型・`NAN`のキーは拒否します。
+- `Option`: `getOrNull` and `getOrDefault` for nullable and default-value boundaries, and `orElse` for a lazily evaluated alternative option.
+  `Option`：nullableな境界・既定値向けの`getOrNull`と`getOrDefault`、欠損時だけ代わりのOptionを評価する`orElse`。
+- `Dict::fromArray` builds from a native array in one pass without intermediate pairs.
+  `Dict::fromArray`は、中間の組を作らずネイティブ配列から一回の走査で構築します。
+- `Stream`: `find`, `takeWhile`, `dropWhile` and lazy `chunk` yielding `Stream<Vec<T>>`.
+  `Stream`：`find`、`takeWhile`、`dropWhile`、`Stream<Vec<T>>`を返す遅延の`chunk`。
+- A runnable first-class collection example, `examples/first-class-collection.php`, and README guidance for domain models.
+  実行できるファーストクラスコレクションの例`examples/first-class-collection.php`と、ドメインモデル向けのREADMEの説明。
+
+### Performance / 性能
+
+Measured with `benchmarks/run.php --size=20000 --iterations=7` against `v0.3.0` on PHP 8.5.13, macOS arm64, without OPcache or JIT; ratios are `main ÷ v0.3.0`. See `benchmarks/README.md` for the workloads, all numbers, the raw JSON and how to reproduce them. Results differ by input, size and environment.
+`benchmarks/run.php --size=20000 --iterations=7`を使い、PHP 8.5.13・macOS arm64・OPcacheとJITなしで`v0.3.0`と比較しました。比は`main ÷ v0.3.0`です。測定内容・全ての数値・元のJSON・再現手順は`benchmarks/README.md`にあります。結果は入力・件数・環境によって変わります。
+
+- A `Dict` retains about one fifth of the memory for integer keys or ordinary string keys, and about 36% for the benchmark's mix of integer keys and string keys with the same digits. Lookups of integer keys and ordinary string keys take 0.31 to 0.78 times as long, also when one integer key sits beside the string keys (0.72 to 0.78). Building from pairs takes 0.38 times as long for integer keys and 0.75 times for ordinary string keys. `toArray()` returns the stored array when no key needed escaping.
+  `Dict`の保持メモリは、整数キーや通常の文字列キーで約5分の1、ベンチマークの「整数キーと同じ数字の文字列キーの混在」で約36%になりました。整数キーと通常の文字列キーの検索は0.31〜0.78倍の時間で、文字列キーに整数キーが一つ混ざる場合も0.72〜0.78倍です。組からの構築は整数キーで0.38倍、通常の文字列キーで0.75倍です。`toArray()`は、退避したキーがなければ保持している配列をそのまま返します。
+- In exchange, pairs are now built on demand. A bare `toPairs()` on 20,000 entries takes 0.44 ms where `v0.3.0` handed out stored pairs in 0.03 ms, with a larger transient peak. The five existing `*_typed_keys` workloads, which convert their results with `toPairs()`, take 1.17 to 2.09 times as long; the same operations without that conversion take 0.82 to 1.26 times as long.
+  その代わり、組を必要時に生成するようになりました。2万件に対する`toPairs()`単体は、保持している組をそのまま返していた`v0.3.0`の0.03ミリ秒に対して0.44ミリ秒かかり、一時的なピークも増えます。結果を`toPairs()`で変換する既存の`*_typed_keys`の5測定は1.17〜2.09倍で、同じ操作を変換なしで測ると0.82〜1.26倍です。
+- Numeric codes kept as strings cost more: building a dictionary keyed only by numeric strings such as `'3'` takes 1.41 times as long, and looking up a mix of codes with and without a leading zero takes 1.23 to 1.27 times as long.
+  文字列として持つ数値コードは処理が増えます。`'3'`のような数値文字列キーだけの辞書の構築は1.41倍、先頭ゼロの有無が混在するコードの検索は1.23〜1.27倍です。
+- `Vec::flatMap`, `concat` and `zip` read another `Vec` from its list instead of through its iterator: `flatMap` with a mapper returning a child `Vec` takes 0.52 times as long and `concat` with a `Vec` 0.08 times. `flatMap` with a mapper returning arrays takes 1.08 times as long, because each result is checked for being a `Vec`.
+  `Vec::flatMap`・`concat`・`zip`が、別の`Vec`をイテレータ経由ではなくそのリストから読むようになりました。子の`Vec`を返す`flatMap`は0.52倍、`Vec`を渡す`concat`は0.08倍の時間です。配列を返す`flatMap`は、結果が`Vec`かどうかを確かめる分だけ1.08倍です。
+- `Stream` stages read their upstream directly, running one generator per stage instead of two, and `flatMap` delegates to each mapped iterable; a full map, filter, map and fold traversal takes 0.60 times as long. `Vec::uniqueBy` takes 0.66 times as long on unique integers. `sum` checks every value's type and then adds with PHP's own summation.
+  `Stream`の各段が上流を直接読むようになり、一回の走査で動くジェネレータが段ごとに二つから一つになりました。`flatMap`は変換結果のiterableへ走査を委譲します。全件のmap・filter・map・foldは0.60倍の時間です。`Vec::uniqueBy`は重複のない整数で0.66倍です。`sum`は全ての値の型を確かめてから、PHP自身の合計処理で加算します。
+- Operations that take a callback keep calling it directly instead of through `array_map` and similar functions: those would call the callback in PHP's coercive typing mode and warn for by-reference parameters. Collecting an iterable keeps copying each value, because `iterator_to_array`, `array_merge` and array unpacking carry references along.
+  コールバックを受け取る操作は、`array_map`などの関数を介さず、引き続きコールバックを直接呼びます。これらの関数を介すと、コールバックがPHPの型変換を行うモードで呼ばれ、参照引数には警告が出るためです。iterableの収集も、引き続き値を一つずつ複製します。`iterator_to_array`・`array_merge`・配列の展開は参照を引き継ぐためです。
+
+### Verification / 検証
+
+- Add a reference-model test over keys that PHP arrays coerce or confuse, runtime tests for every addition, PHPStan and Psalm inference fixtures, and 21 new rejected programs.
+  PHP配列が型変換・混同するキーを使う参照モデルのテスト、全ての追加に対する実行テスト、PHPStanとPsalmの推論フィクスチャ、新たな拒否プログラム21件を追加。
+- Add tests that pin strict callback typing, reference detaching, lazy flattening and bounded memory for long pipelines; analyze the example domain classes with PHPStan and Psalm in `composer check`.
+  コールバックの厳密な型検査、参照の切離し、遅延する平坦化、長いパイプラインでのメモリ上限を固定するテストを追加。利用例のドメインクラスを`composer check`のPHPStan・Psalmの解析対象へ追加。
+
 ## 0.3.0 — 2026-11-25
 
 Additive dictionary operations and an optional count predicate; the PHP 8.3 runtime minimum is unchanged.
