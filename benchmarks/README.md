@@ -44,10 +44,10 @@ These workloads, added in v0.3.0, use the same prebuilt dictionary with `2 × si
 分類は内側のDictも`toPairs()`へ変換し、全ての出力変換を測定時間とメモリに含めます。ネイティブループはコールバックや不変コンテナを生成しないため、コンテナの生成・変換コストを含む操作単位の比較です。flatMapのネイティブ側も全出力キーを符号化して重複を検査します。計算量はgroupBy/partitionが期待O(n)、flatMapが期待O(n + m)ですが、出力を保存する領域はそれぞれO(n)、O(m)必要です。大きな入力での結果を、遅延処理やデータ取得の性能へ一般化しません。
 Grouping converts each inner Dict to pairs, and all output conversions are included in timing and memory. Native loops do not allocate immutable containers or invoke callbacks, so this compares complete operations including those costs. The native flatMap loop also encodes and checks every output key for duplicates. Grouping/partitioning take expected O(n) work and O(n) output storage; flatMap takes expected O(n + m) work and O(m) output storage. These workloads do not measure lazy pipelines or source I/O.
 
-## v0.3.0より後の測定（未リリース） / Workloads added after v0.3.0 (unreleased)
+## v0.4.0の測定 / Workloads added in v0.4.0
 
-以下は`v0.3.0`より後の`main`で追加した測定です。入力はどれも測定区間の外で構築し、返却値全体の一致を毎回確認します。
-These workloads were added on `main` after `v0.3.0`. Every input is built outside the measured region and every returned value is compared in full.
+以下は`v0.4.0`で追加した測定です。入力はどれも測定区間の外で構築し、返却値全体の一致を毎回確認します。
+These workloads were added in `v0.4.0`. Every input is built outside the measured region and every returned value is compared in full.
 
 | 出力キー / Workload | 入力と確認内容 / Checks |
 | --- | --- |
@@ -70,8 +70,8 @@ These workloads were added on `main` after `v0.3.0`. Every input is built outsid
 | `unique_integer_ids`の`vec_unique` | 既存の重複排除と同じ入力を`unique()`で処理。The existing deduplication input through `unique()`. |
 | `retained_bytes` | 構築した値が保持し続けるアロケータ使用量。構築中のピークは含めない。整数キー・文字列キー・型違いの同じ数字のキーについて、ネイティブ配列と辞書を比較。Allocator bytes a built value keeps holding, excluding the construction peak, for native arrays and dictionaries with integer keys, string keys, and typed keys with the same digits. |
 
-`fromArray`・`sortedBy`・`groupBy`・`unique`は`v0.3.0`にありません。`run.php`はこれらが無いソースで実行するとその測定だけを省略するため、残りのキーは`v0.3.0`と`main`で比較できます。
-`fromArray`, `sortedBy`, `groupBy` and `unique` do not exist in `v0.3.0`. `run.php` skips only those measurements when it runs against a source that lacks them, so the remaining keys can be compared between `v0.3.0` and `main`.
+`fromArray`・`sortedBy`・`groupBy`・`unique`は`v0.3.0`にありません。`run.php`はこれらが無いソースで実行するとその測定だけを省略するため、残りのキーは`v0.3.0`と`v0.4.0`で比較できます。
+`fromArray`, `sortedBy`, `groupBy` and `unique` do not exist in `v0.3.0`. `run.php` skips only those measurements when it runs against a source that lacks them, so the remaining keys can be compared between `v0.3.0` and `v0.4.0`.
 
 ```sh
 git worktree add ../catenary-v0.3.0 v0.3.0
@@ -81,6 +81,9 @@ php benchmarks/run.php --size=20000 --iterations=7
 ```
 
 ## v0.3.0との比較（2026-12-03の測定） / Comparison with v0.3.0 (measured 2026-12-03)
+
+以下の`main`は測定時点のソースを表す記録上のラベルで、数値は`v0.4.0`に含まれるコレクション実装の測定結果です。将来の`main`を指すものではありません。リリースに合わせた再測定は行っておらず、元のJSON・ファイル名・表のラベルを保持しています。
+The `main` label below identifies the source at measurement time; these numbers reflect the collection implementation included in `v0.4.0`, not future changes on `main`. These measurements were not rerun for the release; the original JSON, filenames and table labels are retained.
 
 環境：PHP 8.5.13（CLI）、macOS arm64、OPcacheのCLIは無効、JITは無効、Xdebugなし、`memory_limit=128M`、`--size=20000 --iterations=7`。数値は7回の中央値（ミリ秒）で、比は`main ÷ v0.3.0`です。元のJSONは[v0.3.0](results/2026-12-03-php8.5.13-darwin-arm64-v0.3.0-size20000.json)と[main](results/2026-12-03-php8.5.13-darwin-arm64-main-size20000.json)にあります。
 Environment: PHP 8.5.13 (CLI), macOS arm64, OPcache disabled for the CLI, JIT disabled, no Xdebug, `memory_limit=128M`, `--size=20000 --iterations=7`. Numbers are medians of seven runs in milliseconds; the ratio is `main ÷ v0.3.0`. The raw JSON is in [v0.3.0](results/2026-12-03-php8.5.13-darwin-arm64-v0.3.0-size20000.json) and [main](results/2026-12-03-php8.5.13-darwin-arm64-main-size20000.json).
@@ -145,10 +148,10 @@ Environment: PHP 8.5.13 (CLI), macOS arm64, OPcache disabled for the CLI, JIT di
 
 ### 読み方 / How to read these numbers
 
-- **保持メモリと検索は減り、組の生成は増えました。** `main`の`Dict`は値をネイティブ配列にキー自身で保持します。項目ごとに`[キー, 値]`の配列を持っていた`v0.3.0`に比べ、保持バイト数は整数キー・文字列キーでネイティブ配列とほぼ同じになり、検索と構築の時間も短くなりました。`toArray()`は、退避したキーがなければ保持している配列をそのまま返します（`dict_to_array`）。その代わり`toPairs()`は保持している組を共有できず、呼出しのたびに組を確保します。変換だけを測る`dict_export_pairs`は0.027ミリ秒から0.437ミリ秒になり、一時的なピークは約0.5MBから約4.8MBです。変換した結果を走査するところまで含めた`dict_iterate_pairs`の`dict_to_pairs`では3.04倍です。
-  **Retained memory and lookups went down; building pairs went up.** A `Dict` on `main` keeps values in a native array under their own keys. Compared with `v0.3.0`, which kept a `[key, value]` array per entry, retained bytes are nearly those of a native array for integer and string keys, and lookups and construction take less time. `toArray()` hands out the stored array itself when no key needed escaping (`dict_to_array`). In exchange, `toPairs()` can no longer share stored pairs and allocates them on every call. `dict_export_pairs`, which times only the conversion, goes from 0.027 ms to 0.437 ms, with a transient peak of about 4.8 MB instead of about 0.5 MB. Including a traversal of the converted result, `dict_to_pairs` in `dict_iterate_pairs` takes 3.04 times as long.
-- **`*_typed_keys`の5測定が遅くなったのは、主に出力を`toPairs()`で変換しているためです。** これらは結果の辞書を`toPairs()`で配列にするところまでを測り、1.17〜2.09倍になりました。同じ辞書・同じ操作を変換なしで測る`dict_typed_keys_without_export`は0.82〜1.26倍です。この入力は全ての文字列キーが整数キーと同じ数字のため、文字列キー全てに退避が必要になる、`main`の表現にとって最も不利な条件です。それでも`dict_lookup_typed_keys`が示すとおり、同じ辞書の検索は0.79倍です。
-  **The five `*_typed_keys` workloads are slower mainly because they convert their output with `toPairs()`.** They measure through the conversion of the resulting dictionaries into arrays and take 1.17 to 2.09 times as long. `dict_typed_keys_without_export`, the same dictionary and operations without that conversion, takes 0.82 to 1.26 times as long. Every string key in this input has the same digits as an integer key, so every string key needs escaping: the least favorable case for the representation on `main`. Even so, as `dict_lookup_typed_keys` shows, lookups in the same dictionary take 0.79 times as long.
+- **保持メモリと検索は減り、組の生成は増えました。** `v0.4.0`の`Dict`は値をネイティブ配列にキー自身で保持します。項目ごとに`[キー, 値]`の配列を持っていた`v0.3.0`に比べ、保持バイト数は整数キー・文字列キーでネイティブ配列とほぼ同じになり、検索と構築の時間も短くなりました。`toArray()`は、退避したキーがなければ保持している配列をそのまま返します（`dict_to_array`）。その代わり`toPairs()`は保持している組を共有できず、呼出しのたびに組を確保します。変換だけを測る`dict_export_pairs`は0.027ミリ秒から0.437ミリ秒になり、一時的なピークは約0.5MBから約4.8MBです。変換した結果を走査するところまで含めた`dict_iterate_pairs`の`dict_to_pairs`では3.04倍です。
+  **Retained memory and lookups went down; building pairs went up.** A `Dict` in `v0.4.0` keeps values in a native array under their own keys. Compared with `v0.3.0`, which kept a `[key, value]` array per entry, retained bytes are nearly those of a native array for integer and string keys, and lookups and construction take less time. `toArray()` hands out the stored array itself when no key needed escaping (`dict_to_array`). In exchange, `toPairs()` can no longer share stored pairs and allocates them on every call. `dict_export_pairs`, which times only the conversion, goes from 0.027 ms to 0.437 ms, with a transient peak of about 4.8 MB instead of about 0.5 MB. Including a traversal of the converted result, `dict_to_pairs` in `dict_iterate_pairs` takes 3.04 times as long.
+- **`*_typed_keys`の5測定が遅くなったのは、主に出力を`toPairs()`で変換しているためです。** これらは結果の辞書を`toPairs()`で配列にするところまでを測り、1.17〜2.09倍になりました。同じ辞書・同じ操作を変換なしで測る`dict_typed_keys_without_export`は0.82〜1.26倍です。この入力は全ての文字列キーが整数キーと同じ数字のため、文字列キー全てに退避が必要になる、`v0.4.0`の表現にとって最も不利な条件です。それでも`dict_lookup_typed_keys`が示すとおり、同じ辞書の検索は0.79倍です。
+  **The five `*_typed_keys` workloads are slower mainly because they convert their output with `toPairs()`.** They measure through the conversion of the resulting dictionaries into arrays and take 1.17 to 2.09 times as long. `dict_typed_keys_without_export`, the same dictionary and operations without that conversion, takes 0.82 to 1.26 times as long. Every string key in this input has the same digits as an integer key, so every string key needs escaping: the least favorable case for the representation in `v0.4.0`. Even so, as `dict_lookup_typed_keys` shows, lookups in the same dictionary take 0.79 times as long.
 - **文字列として持つ数値コードは、構築と検索が遅くなりました。** `'3'`のようなキーは全て退避が必要で、対応表への書込みが加わります（`dict_build_numeric_string_keys`は1.41倍）。先頭ゼロの有無が混在するコードの検索は、文字列が整数として読まれ得るかの判定が加わり1.23〜1.27倍です（`dict_lookup_numeric_code_keys`）。整数キーが一つ混ざるだけの通常の文字列キーは、0.72〜0.78倍のままです（`dict_lookup_string_keys_beside_integer_key`）。
   **Numeric codes kept as strings take longer to build and to look up.** Every key such as `'3'` needs escaping, which adds a write to the mapping (`dict_build_numeric_string_keys` takes 1.41 times as long). Looking up a mix of codes with and without a leading zero adds the test for whether a string could be read as an integer, and takes 1.23 to 1.27 times as long (`dict_lookup_numeric_code_keys`). Ordinary string keys beside a single integer key stay at 0.72 to 0.78 (`dict_lookup_string_keys_beside_integer_key`).
 - **大きな辞書を組へ変換する回数を減らしてください。** 値だけが必要なら`values()`・`mapValues`・`fold`、ネイティブ配列で足りるなら`toArray()`、一件ずつ処理するなら`foreach`が、組のリストを保持しない方法です。

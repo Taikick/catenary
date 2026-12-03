@@ -7,9 +7,9 @@ Typed method chains for PHP arrays and iterables: transform, filter, search and 
 
 **PHP 8.3+, MIT licensed, zero runtime dependencies.** PHPStan and Psalm inference is covered by tests. No framework integration is required.
 
-**Latest release: `v0.3.0` (2026-11-25).** This is a pre-1.0 API: minor versions may introduce breaking changes, while patches remain compatible. The package is not registered on Packagist; install the tagged version using the VCS configuration below. Existing users should read the [rename migration guide](docs/migration-to-catenary.md#english).
+**Latest release: `v0.4.0` (2026-12-03).** This is a pre-1.0 API: minor versions may introduce breaking changes, while patches remain compatible. The package is not registered on Packagist; install the tagged version using the VCS configuration below. Existing users should read the [rename migration guide](docs/migration-to-catenary.md#english).
 
-The `main` branch contains unreleased changes made after `v0.3.0`. Sections that describe them are marked "Unreleased". See the [changelog](CHANGELOG.md) for the full list.
+When upgrading from `v0.3.x`, read the [v0.4.0 migration guide](docs/migration-to-0.4.md#english) and the [changelog](CHANGELOG.md). Use a tagged release for installation; `main` is the development branch.
 
 ## Transform and filter values
 
@@ -59,7 +59,7 @@ $numbers->last()->getOrThrow(); // 8
 
 ## Aggregate, group and order
 
-Unreleased: the operations in this section are on `main` and are not part of the latest tag, `v0.3.0`.
+The operations in this section were added in `v0.4.0`.
 
 ```php
 use Catenary\Vec;
@@ -125,7 +125,7 @@ Option::some(value: 1)->mapNullable(mapper: fn () => null)->isNone();  // true
 
 Value callbacks are not called on absence. `getOrElse` evaluates its fallback only when absent. `fold($ifNone, $ifSome)` evaluates exactly one branch. `getOrThrow` also accepts a lazily invoked exception factory.
 
-The following three methods are unreleased (on `main`, not part of `v0.3.0`).
+The following three methods were added in `v0.4.0`.
 
 ```php
 use Catenary\Option;
@@ -161,7 +161,7 @@ $labels->get(key: 'memo')->getOrThrow(); // null: the original is unchanged
 
 ### Build from an array
 
-Unreleased: `fromArray` and the pair checks are on `main` and are not part of `v0.3.0`.
+`fromArray` and the pair checks were added in `v0.4.0`.
 
 ```php
 use Catenary\Dict;
@@ -271,7 +271,7 @@ The factory must return a fresh iterable on each invocation. Do not return a pre
 
 `take(0)` does not open the source. `first` and `isEmpty` inspect at most one **output** value. An upstream `filter` may scan many inputs or never terminate on an infinite source with no match. `fold` and `toVec` require finite output. Release source resources in generator `finally` blocks.
 
-The following four methods are unreleased (on `main`, not part of `v0.3.0`).
+The following four methods were added in `v0.4.0`.
 
 ```php
 $stream->takeWhile(predicate: fn (int $number): bool => $number * $number < 50)
@@ -289,7 +289,7 @@ $stream->chunk(size: 3)->take(count: 2)
 
 ## Encode as JSON
 
-Unreleased: this behavior is on `main`; in `v0.3.0`, `json_encode` produces `{}`.
+This behavior was added in `v0.4.0`; in `v0.3.0`, `json_encode` produces `{}`.
 
 ```php
 use Catenary\Dict;
@@ -358,7 +358,7 @@ final readonly class OrderLines
 - **Make elements immutable values.** Container immutability is shallow, so use `readonly` value objects as elements.
 - **Check types with static analysis.** Element types are not checked at runtime, so enable PHPStan or Psalm in the consuming project as well.
 
-A complete runnable version of this shape is in [examples/first-class-collection.php](examples/first-class-collection.php) and [examples/Ordering](examples/Ordering); it also uses the unreleased `groupBy`, `maxBy` and `sortedBy`.
+A complete runnable version of this shape is in [examples/first-class-collection.php](examples/first-class-collection.php) and [examples/Ordering](examples/Ordering); it also uses `groupBy`, `maxBy` and `sortedBy`, added in `v0.4.0`.
 
 ## Installation
 
@@ -369,7 +369,7 @@ Add the VCS repository and tagged-version requirement to the consuming project's
     "repositories": [
         {"type": "vcs", "url": "https://github.com/Taikick/catenary"}
     ],
-    "require": {"catenary/collections": "^0.3.0"}
+    "require": {"catenary/collections": "^0.4.0"}
 }
 ```
 
@@ -377,7 +377,7 @@ Add the VCS repository and tagged-version requirement to the consuming project's
 composer update catenary/collections --with-dependencies
 ```
 
-`^0.3.0` allows versions from `0.3.0` up to, but excluding, `0.4.0`. Composer classifies the suffix-free `v0.3.0` tag as `stable`. API compatibility follows the [pre-1.0 policy](CONTRIBUTING.md#compatibility--互換性). Review and commit the resulting `composer.lock`; use `composer install` for deployment. Follow the [migration guide](docs/migration-to-catenary.md#english) when upgrading from the previous package name.
+`^0.4.0` allows versions from `0.4.0` up to, but excluding, `0.5.0`. Composer classifies the suffix-free `v0.4.0` tag as `stable`. API compatibility follows the [pre-1.0 policy](CONTRIBUTING.md#compatibility--互換性). Review and commit the resulting `composer.lock`; use `composer install` for deployment. Follow the [migration guide](docs/migration-to-catenary.md#english) when upgrading from the previous package name.
 
 Use `dev-main` only when intentionally trying unreleased changes, and keep the reviewed commit in the consuming project's `composer.lock`. The `main` branch may contain changes made after the latest tag.
 
@@ -386,11 +386,11 @@ Use `dev-main` only when intentionally trying unreleased changes, and keep the r
 - PHPStan and Psalm check generic element types. PHP does not recursively enforce those generic types at runtime.
 - Immutability is shallow. Contained objects and references are not recursively copied or frozen.
 - `Vec` and `Dict` use PHP arrays. For bulk construction, `fromIterable` and `fromPairs` avoid the repeated copying of long `append` or `with` chains.
-- On `main` (unreleased), a `Dict` keeps its values in a PHP array under their own keys. In the measured workloads it retains less memory and looks keys up in less time than `v0.3.0`. In exchange, `toPairs()` and iteration build a pair on every call. For large dictionaries, prefer operations that build no pairs, such as `get`, `mapValues`, `fold` and `toArray()`. Workloads and results are in [Benchmarks](benchmarks/README.md).
+- In `v0.4.0`, a `Dict` keeps its values in a PHP array under their own keys. In the measured workloads it retains less memory and looks keys up in less time than `v0.3.0`. In exchange, `toPairs()` and iteration build a pair on every call. For large dictionaries, prefer operations that build no pairs, such as `get`, `mapValues`, `fold` and `toArray()`. Workloads and results are in [Benchmarks](benchmarks/README.md).
 - Callback exceptions propagate unchanged. Evaluation timing, callback order, keys and null handling are public contracts.
 - Iterating a `Vec` directly with `foreach` hands each value over through an iterator. For loops over many values, iterating the array from `toList()`, which is returned without copying, does less work. Use a `Vec` to process every value and a `Stream` to stop early or to avoid holding every value.
 - Callbacks are called directly from strictly typed code. Passing `'5'` to a callback parameter declared as `int` raises `TypeError` instead of converting it.
-- `serialize()` output is not a stable storage format. Convert values explicitly for storage or transport. A `Dict` serialized by `v0.3.0` or earlier cannot be restored by the unreleased code on `main`; unserializing it throws an `Error`.
+- `serialize()` output is not a stable storage format. Convert values explicitly for storage or transport. A `Dict` serialized by `v0.3.0` or earlier cannot be restored by `v0.4.0`; unserializing it throws an `Error`.
 
 See [API contracts and complexity](docs/contracts.md) for the complete behavior.
 

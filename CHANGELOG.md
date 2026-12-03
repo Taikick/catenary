@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-03
 
-Changes on `main` after `v0.3.0`; no tag contains them yet. The PHP 8.3 runtime minimum is unchanged.
-`v0.3.0`より後の`main`の変更で、まだどのタグにも含まれていません。実行時の最低PHP 8.3は変更しません。
+The PHP 8.3 runtime minimum is unchanged. Review the [migration guide](docs/migration-to-0.4.md#english) before upgrading from `v0.3.x`.
+実行時の最低PHP 8.3は変更しません。`v0.3.x`から更新する場合は[移行ガイド](docs/migration-to-0.4.md)を確認してください。
 
 ### Changed behavior / 動作の変更
 

@@ -7,9 +7,9 @@ PHPの配列や`iterable`を、型付きのメソッドチェーンで扱うた�
 
 **PHP 8.3以上・MITライセンス・実行時の外部依存なし。** PHPStanとPsalmの型推論をテストし、フレームワークに依存せず利用できます。
 
-**最新リリース: `v0.3.0`（2026-11-25）。** 1.0前のAPIで、マイナーバージョンでは破壊的変更を行う場合があります。パッチバージョンでは互換性を維持します。Packagistには未登録のため、下記のVCS設定でタグ版を導入してください。旧名からの変更は[移行ガイド](docs/migration-to-catenary.md)を参照してください。
+**最新リリース: `v0.4.0`（2026-12-03）。** 1.0前のAPIで、マイナーバージョンでは破壊的変更を行う場合があります。パッチバージョンでは互換性を維持します。Packagistには未登録のため、下記のVCS設定でタグ版を導入してください。旧名からの変更は[移行ガイド](docs/migration-to-catenary.md)を参照してください。
 
-`main`には`v0.3.0`より後の未リリースの変更があります。該当する節には「未リリース」と明記しています。変更点の一覧は[CHANGELOG](CHANGELOG.md)を参照してください。
+`v0.3.x`から更新する場合は、[v0.4.0への移行ガイド](docs/migration-to-0.4.md)と[CHANGELOG](CHANGELOG.md)を確認してください。`main`は開発ブランチのため、導入にはタグ版を使用します。
 
 ## 値を変換して絞り込む
 
@@ -59,7 +59,7 @@ $numbers->last()->getOrThrow(); // 8
 
 ## 集計・分類・並べ替え
 
-未リリース：この節の操作は`main`にあり、最新タグ`v0.3.0`には含まれません。
+この節の操作は`v0.4.0`で追加しました。
 
 ```php
 use Catenary\Vec;
@@ -125,7 +125,7 @@ Option::some(value: 1)->mapNullable(mapper: fn () => null)->isNone();  // true
 
 欠損時に値用のコールバックは実行しません。`getOrElse`の代替処理は欠損時だけ実行します。`fold($ifNone, $ifSome)`は対応する一方だけを実行し、`getOrThrow`には必要時に例外を作る処理も渡せます。
 
-以下の3メソッドは未リリースです（`main`にあり、`v0.3.0`には含まれません）。
+以下の3メソッドは`v0.4.0`で追加しました。
 
 ```php
 use Catenary\Option;
@@ -161,7 +161,7 @@ $labels->get(key: 'memo')->getOrThrow(); // null：元の辞書は変更しな�
 
 ### 配列から作る
 
-未リリース：`fromArray`と組の検査は`main`にあり、`v0.3.0`には含まれません。
+`fromArray`と組の検査は`v0.4.0`で追加しました。
 
 ```php
 use Catenary\Dict;
@@ -271,7 +271,7 @@ $snapshot->toList(); // [0, 2, 4]
 
 `take(0)`は入力を開きません。`first`・`isEmpty`が確認するのは高々一つの**出力要素**です。前段の`filter`で多くの入力を読む場合があり、無限入力に一致がなければ終了しません。`fold`・`toVec`には有限の出力が必要です。入力資源の解放はジェネレータの`finally`で記述します。
 
-以下の4メソッドは未リリースです（`main`にあり、`v0.3.0`には含まれません）。
+以下の4メソッドは`v0.4.0`で追加しました。
 
 ```php
 $stream->takeWhile(predicate: fn (int $number): bool => $number * $number < 50)
@@ -289,7 +289,7 @@ $stream->chunk(size: 3)->take(count: 2)
 
 ## JSONへ出力する
 
-未リリース：この節の動作は`main`にあり、`v0.3.0`では`json_encode`の結果が`{}`になります。
+この節の動作は`v0.4.0`で追加しました。`v0.3.0`では`json_encode`の結果が`{}`になります。
 
 ```php
 use Catenary\Dict;
@@ -358,7 +358,7 @@ final readonly class OrderLines
 - **要素は不変の値にする。** コンテナの不変性は浅いため、要素には`readonly`な値オブジェクトを使います。
 - **型は静的解析で確かめる。** 要素の型は実行時に検査しないので、利用先でもPHPStanまたはPsalmを有効にします。
 
-この形の実行できる全体例は[examples/first-class-collection.php](examples/first-class-collection.php)と[examples/Ordering](examples/Ordering)にあります（未リリースの`groupBy`・`maxBy`・`sortedBy`も使っています）。
+この形の実行できる全体例は[examples/first-class-collection.php](examples/first-class-collection.php)と[examples/Ordering](examples/Ordering)にあります（`v0.4.0`で追加した`groupBy`・`maxBy`・`sortedBy`も使っています）。
 
 ## 導入
 
@@ -369,7 +369,7 @@ final readonly class OrderLines
     "repositories": [
         {"type": "vcs", "url": "https://github.com/Taikick/catenary"}
     ],
-    "require": {"catenary/collections": "^0.3.0"}
+    "require": {"catenary/collections": "^0.4.0"}
 }
 ```
 
@@ -377,7 +377,7 @@ final readonly class OrderLines
 composer update catenary/collections --with-dependencies
 ```
 
-`^0.3.0`は`0.3.0`以上・`0.4.0`未満の更新を許可します。suffixのない`v0.3.0`はComposerでは`stable`に分類されます。APIの互換性は[1.0前の方針](CONTRIBUTING.md#compatibility--互換性)に従います。更新した`composer.lock`をレビュー・保存し、配備には`composer install`を使います。旧パッケージを利用中の場合は[改名に伴う移行手順](docs/migration-to-catenary.md)に従ってください。
+`^0.4.0`は`0.4.0`以上・`0.5.0`未満の更新を許可します。suffixのない`v0.4.0`はComposerでは`stable`に分類されます。APIの互換性は[1.0前の方針](CONTRIBUTING.md#compatibility--互換性)に従います。更新した`composer.lock`をレビュー・保存し、配備には`composer install`を使います。旧パッケージを利用中の場合は[改名に伴う移行手順](docs/migration-to-catenary.md)に従ってください。
 
 未リリースの変更を試す場合だけ`dev-main`を選び、利用先の`composer.lock`でレビュー済みコミットを固定してください。`main`にはタグ版より後の変更が入ります。
 
@@ -386,11 +386,11 @@ composer update catenary/collections --with-dependencies
 - 要素のジェネリクスはPHPStan・Psalmで確認します。PHP実行時に格納した全要素の型を検査する仕組みではありません。
 - 不変性は浅いものです。格納構造は変更しませんが、要素内のオブジェクトや参照を再帰的に複製・凍結しません。
 - `Vec`・`Dict`はPHP配列を利用します。`append`・`with`を大量に繰り返すより、一括構築に`fromIterable`・`fromPairs`を使うとコピーを抑えられます。
-- 未リリース（`main`）の`Dict`は、値をPHP配列にそのキーのまま保持します。`v0.3.0`と比べ、測定した入力では保持メモリが減り、キー検索の時間が短くなりました。一方、`toPairs()`と走査は呼出しのたびに組を生成します。大きな辞書では、`get`・`mapValues`・`fold`・`toArray()`など組を作らない操作が適しています。測定条件と結果は[ベンチマーク](benchmarks/README.md)にあります。
+- `v0.4.0`の`Dict`は、値をPHP配列にそのキーのまま保持します。`v0.3.0`と比べ、測定した入力では保持メモリが減り、キー検索の時間が短くなりました。一方、`toPairs()`と走査は呼出しのたびに組を生成します。大きな辞書では、`get`・`mapValues`・`fold`・`toArray()`など組を作らない操作が適しています。測定条件と結果は[ベンチマーク](benchmarks/README.md)にあります。
 - コールバックの例外はそのまま伝播します。評価時点・呼出し順序・キー・`null`の扱いも公開契約です。
 - `Vec`を`foreach`で直接走査すると、値を一つずつイテレータ経由で受け取ります。件数の多いループでは、複製なしで返る`toList()`の配列を走査する方が処理が少なくなります。全件を処理するなら`Vec`、途中で打ち切る場合や全件を保持したくない場合は`Stream`が適しています。
 - コールバックは厳密な型付けのコードから直接呼び出します。コールバックが`int`を宣言した引数に`'5'`が渡ると、変換せず`TypeError`になります。
-- オブジェクトの`serialize()`結果は安定した保存形式として保証しません。保存や通信では、用途に合わせて値を明示的に変換してください。`v0.3.0`以前で`serialize()`した`Dict`は、未リリース（`main`）のコードでは復元できず`Error`になります。
+- オブジェクトの`serialize()`結果は安定した保存形式として保証しません。保存や通信では、用途に合わせて値を明示的に変換してください。`v0.3.0`以前で`serialize()`した`Dict`は、`v0.4.0`では復元できず`Error`になります。
 
 詳細は[API契約と計算量](docs/contracts.md)に記載しています。
 
